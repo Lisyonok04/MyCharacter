@@ -1,23 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import CategoryCard from './CategoryCard.jsx';
-import { submitCharacterCategories } from '../../api/characterApi.js';
+import { fetchBranches, submitCharacterCategories } from '../../api/characterApi.js';
 import './onboarding.css';
 
-const CATEGORIES = [
-  { id: 'sport', title: 'Спорт', icon: '🏋️' },
-  { id: 'languages', title: 'Языки', icon: '🗣️' },
-  { id: 'science', title: 'Наука', icon: '🔬' },
-  { id: 'cooking', title: 'Кулинария', icon: '🍽️' },
-  { id: 'music', title: 'Музыка', icon: '🎹' },
-  { id: 'coding', title: 'Кодинг', icon: '💻' },
+const FALLBACK_CATEGORIES = [
+  { id: 'sport', title: 'Спорт и здоровье', icon: '🏋️', xp: 0 },
+  { id: 'languages', title: 'Иностранные языки', icon: '🗣️', xp: 0 },
+  { id: 'science', title: 'Наука', icon: '🔬', xp: 0 },
+  { id: 'cooking', title: 'Кулинария', icon: '🍽️', xp: 0 },
+  { id: 'music', title: 'Музыка', icon: '🎹', xp: 0 },
+  { id: 'coding', title: 'Программирование и наука', icon: '💻', xp: 0 },
 ];
 
 const MAX_PATHS = 3;
 
 export default function OnboardingScreen({ onCompleted }) {
+  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
   const [selected, setSelected] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchBranches(1)
+      .then((branches) => {
+        if (!active || !Array.isArray(branches) || branches.length === 0) return;
+        const mapped = branches.map((b) => ({
+          id: b.frontendId || b.code?.toLowerCase(),
+          title: b.name,
+          icon: b.icon || '📜',
+          xp: b.branchXp ?? 0,
+          selected: Boolean(b.selected),
+        }));
+        setCategories(mapped);
+        const preselected = mapped.filter((b) => b.selected).slice(0, MAX_PATHS).map((b) => b.id);
+        if (preselected.length > 0) {
+          setSelected(preselected);
+        }
+      })
+      .catch(() => {
+        // Fallback to default categories if branches endpoint is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleCategory = (id) =>
     setSelected((prev) =>
@@ -32,7 +59,7 @@ export default function OnboardingScreen({ onCompleted }) {
     setSaving(true);
     setError(null);
     try {
-      const character = await submitCharacterCategories(selected);
+      const character = await submitCharacterCategories(selected, 1);
       onCompleted?.(character);
     } catch (e) {
       setError(e.message);
@@ -50,7 +77,7 @@ export default function OnboardingScreen({ onCompleted }) {
       </header>
 
       <div className="onboarding__grid">
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <CategoryCard
             key={c.id}
             {...c}

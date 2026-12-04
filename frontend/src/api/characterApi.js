@@ -14,17 +14,34 @@ async function request(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
-export function fetchCharacter(characterId) {
-  return request(`/character/${characterId}`);
+export function fetchBranches(playerId = 1) {
+  return request(`/character/branches?playerId=${playerId}`);
 }
 
-export function submitCharacterCategories(categories) {
+export async function fetchCharacter(characterId) {
+  const [profile, quests] = await Promise.all([
+    request(`/character/${characterId}`),
+    request(`/character/${characterId}/quests`).catch(() => null),
+  ]);
+
+  return {
+    ...profile,
+    xp: profile.totalXp ?? profile.xp ?? 0,
+    xpToNextLevel: profile.nextLevelXp ?? profile.xpToNextLevel ?? 1000,
+    quests: Array.isArray(quests) ? quests : (profile.quests ?? []),
+  };
+}
+
+export function submitCharacterCategories(categories, playerId = 1) {
   return request('/character/categories', {
     method: 'POST',
-    body: JSON.stringify({ categories }),
+    body: JSON.stringify({ categories, playerId }),
   });
 }
 
-export function completeQuest(questId) {
-  return request(`/quests/${questId}/complete`, { method: 'POST' });
+export function completeQuest(questId, playerId = 1) {
+  return request(`/quests/${questId}/complete`, {
+    method: 'POST',
+    body: JSON.stringify({ playerId }),
+  });
 }

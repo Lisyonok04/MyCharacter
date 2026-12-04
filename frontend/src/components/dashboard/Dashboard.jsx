@@ -4,7 +4,7 @@ import XpProgressBar from './XpProgressBar.jsx';
 import QuestList from '../quests/QuestList.jsx';
 import './dashboard.css';
 
-const STAT_LABELS = [
+const FALLBACK_STAT_LABELS = [
   ['health', 'Здоровье'],
   ['intellect', 'Интеллект'],
   ['strength', 'Сила'],
@@ -12,27 +12,16 @@ const STAT_LABELS = [
 ];
 
 const NAV_ICONS = [
-  { icon: '🏰', label: 'Главная' },
-  { icon: '🌳', label: 'Древо навыков' },
-  { icon: '🏅', label: 'Достижения' },
-  { icon: '🕸️', label: 'Характеристики' },
+  { id: 'home', icon: '🏰', label: 'Главная' },
+  { id: 'paths', icon: '🌳', label: 'Выбор путей' },
+  { id: 'quests', icon: '🏅', label: 'Задания' },
+  { id: 'stats', icon: '🕸️', label: 'Характеристики' },
 ];
 
-export default function Dashboard({ characterId, onOpenQuests }) {
+export default function Dashboard({ characterId, onChangePaths }) {
   const [character, setCharacter] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
- /* useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    fetchCharacter(characterId)
-      .then((data) => alive && setCharacter(data))
-      .catch((e) => alive && setError(e.message))
-      .finally(() => alive && setLoading(false));
-    return () => { alive = false; };
-  }, [characterId]);
-*/
 
   const load = useCallback(() => {
     setLoading(true);
@@ -50,9 +39,36 @@ export default function Dashboard({ characterId, onOpenQuests }) {
   if (loading) return <div className="dashboard__state">Загружаем путника…</div>;
   if (error) return <div className="dashboard__state dashboard__state--error">Ошибка: {error}</div>;
 
-  const stats = character.stats ?? {};
+  const rawStats = character.stats;
+  const statItems = Array.isArray(rawStats)
+    ? rawStats.map((s) => ({
+        key: s.statCode,
+        label: s.statName,
+        value: s.currentValue ?? 0,
+        xp: s.currentXp ?? 0,
+      }))
+    : FALLBACK_STAT_LABELS.map(([key, label]) => ({
+        key,
+        label,
+        value: rawStats?.[key] ?? 0,
+        xp: 0,
+      }));
+
+  const statXpToNext = 100;
+
   const quests = character.quests ?? [];
-  const xpToNext = character.xpToNextLevel ?? 1000;
+  const currentXp = character.xp ?? character.totalXp ?? 0;
+  const xpToNext = character.xpToNextLevel ?? character.nextLevelXp ?? 1000;
+
+  const handleNavClick = (id) => {
+    if (id === 'paths' && onChangePaths) {
+      onChangePaths();
+    } else if (id === 'quests') {
+      document.getElementById('quests')?.scrollIntoView({ behavior: 'smooth' });
+    } else if (id === 'stats') {
+      document.getElementById('stats')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
 
   return (
     <div className="dashboard">
@@ -62,6 +78,7 @@ export default function Dashboard({ characterId, onOpenQuests }) {
             key={n.label}
             type="button"
             title={n.label}
+            onClick={() => handleNavClick(n.id)}
             className={`dashboard__nav-btn${i === 0 ? ' dashboard__nav-btn--active' : ''}`}
           >
             {n.icon}
@@ -73,20 +90,41 @@ export default function Dashboard({ characterId, onOpenQuests }) {
         <header className="dashboard__header">
           <div className="dashboard__avatar" aria-hidden />
           <div className="dashboard__identity">
-            <h1 className="dashboard__nickname">{character.nickname}</h1>
-            <span className="dashboard__level">Уровень {character.level}</span>
+            <h1 className="dashboard__nickname">
+              {character.nickname}
+              {character.characterName ? ` · ${character.characterName}` : ''}
+            </h1>
+            <span className="dashboard__level">
+              Уровень {character.level}
+              {character.currentStreak != null ? ` · Стрик: ${character.currentStreak} дн.` : ''}
+            </span>
             <div className="dashboard__level-row">
-              <XpProgressBar xp={character.xp ?? 0} xpToNext={xpToNext} />
-              <span className="dashboard__next-level">Уровень {character.level + 1}</span>
+              <XpProgressBar xp={currentXp} xpToNext={xpToNext} />
+              <span className="dashboard__next-level">
+                {currentXp} / {xpToNext} XP (Ур. {character.level + 1})
+              </span>
             </div>
           </div>
         </header>
 
-        <section className="dashboard__stats">
-          {STAT_LABELS.map(([key, label]) => (
-            <div key={key} className="stat-pill">
-              <span className="stat-pill__label">{label}</span>
-              <span className="stat-pill__value">{stats[key] ?? 0}</span>
+        <section className="dashboard__stats" id="stats">
+          {statItems.map((stat) => (
+            <div key={stat.key} className="stat-card">
+              <div className="stat-card__header">
+                <span className="stat-card__label">{stat.label}</span>
+                <span className="stat-card__value">{stat.value}</span>
+              </div>
+              <div className="stat-card__xp">
+                <span className="stat-card__xp-label">XP {stat.xp} / {statXpToNext}</span>
+                <div className="xp-bar stat-xp-bar">
+                  <div
+                    className="xp-bar__fill"
+                    style={{
+                      width: `${Math.min(100, Math.round((stat.xp / statXpToNext) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
           ))}
         </section>
@@ -107,7 +145,7 @@ export default function Dashboard({ characterId, onOpenQuests }) {
             </article>
           ))}
         </section>
-        <QuestList quests={quests} onQuestDone={load} />
+        <QuestList characterId={characterId} quests={quests} onQuestDone={load} />
       </main>
     </div>
   );

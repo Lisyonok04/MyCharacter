@@ -9,10 +9,13 @@ export default function App() {
   return (
     <XpToastProvider>
       {characterId ? (
-        <Dashboard characterId={characterId} />
+        <Dashboard
+          characterId={characterId}
+          onChangePaths={() => setCharacterId(null)}
+        />
       ) : (
         <OnboardingScreen
-          onCompleted={(c) => setCharacterId(c?.id ?? '1')} // '1' — заглушка, если POST вернёт 204
+          onCompleted={(c) => setCharacterId(c?.id ?? 1)}
         />
       )}
     </XpToastProvider>
