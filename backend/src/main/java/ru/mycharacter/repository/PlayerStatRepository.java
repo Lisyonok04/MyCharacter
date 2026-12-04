@@ -8,5 +8,6 @@ import java.util.Optional;
 
 public interface PlayerStatRepository extends JpaRepository<PlayerStatEntity, Long> {
     List<PlayerStatEntity> findByPlayerId(Long playerId);
+
     Optional<PlayerStatEntity> findByPlayerIdAndStatCode(Long playerId, String statCode);
 }

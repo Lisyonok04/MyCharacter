@@ -11,6 +11,7 @@ import java.time.LocalDate;
 @Getter
 @Setter
 public class QuestCompletionEntity {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
