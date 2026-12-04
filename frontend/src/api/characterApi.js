@@ -1,23 +1,16 @@
-const API_BASE =
-  (import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
-  'http://localhost:8080/api/v1';
+import { request } from './http.js';
 
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.message || `Ошибка API: ${response.status}`);
-  }
-  return response.status === 204 ? null : response.json();
+// GET /api/v1/character/me — персонаж текущего пользователя (для маршрутизации)
+export function fetchMe() {
+  return request('/character/me');
 }
 
+// GET /api/v1/character/{id} — персонаж для дашборда
 export function fetchCharacter(characterId) {
   return request(`/character/${characterId}`);
 }
 
+// POST /api/v1/character/categories — сохранение выбранных путей
 export function submitCharacterCategories(categories) {
   return request('/character/categories', {
     method: 'POST',
@@ -25,6 +18,12 @@ export function submitCharacterCategories(categories) {
   });
 }
 
+// POST /api/v1/quests/{questId}/complete — выполнение задания
 export function completeQuest(questId) {
   return request(`/quests/${questId}/complete`, { method: 'POST' });
+}
+
+// POST /api/v1/dev/reset — сброс демо-состояния (только для мока, для презентаций)
+export function resetDemo() {
+  return request('/dev/reset', { method: 'POST' });
 }
