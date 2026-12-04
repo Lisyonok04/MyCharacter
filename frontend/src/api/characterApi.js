@@ -1,47 +1,25 @@
-const API_BASE =
-  (import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
-  'http://localhost:8080/api/v1';
+import { request } from './http.js';
 
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.message || `Ошибка API: ${response.status}`);
-  }
-  return response.status === 204 ? null : response.json();
+export function fetchMe() {
+  return request('/character/me');
 }
 
-export function fetchBranches(playerId = 1) {
-  return request(`/character/branches?playerId=${playerId}`);
+export function fetchCharacter(characterId) {
+  return request(`/character/${characterId}`);
 }
 
-export async function fetchCharacter(characterId) {
-  const [profile, quests] = await Promise.all([
-    request(`/character/${characterId}`),
-    request(`/character/${characterId}/quests`).catch(() => null),
-  ]);
-
-  return {
-    ...profile,
-    xp: profile.totalXp ?? profile.xp ?? 0,
-    xpToNextLevel: profile.nextLevelXp ?? profile.xpToNextLevel ?? 1000,
-    quests: Array.isArray(quests) ? quests : (profile.quests ?? []),
-  };
-}
-
-export function submitCharacterCategories(categories, playerId = 1) {
+export function submitCharacterCategories(categories) {
   return request('/character/categories', {
     method: 'POST',
-    body: JSON.stringify({ categories, playerId }),
+    body: JSON.stringify({ categories }),
   });
 }
 
-export function completeQuest(questId, playerId = 1) {
-  return request(`/quests/${questId}/complete`, {
-    method: 'POST',
-    body: JSON.stringify({ playerId }),
-  });
+export function completeQuest(questId) {
+  return request(`/quests/${questId}/complete`, { method: 'POST' });
+}
+
+// Сброс демо-состояния (только для презентаций)
+export function resetDemo() {
+  return request('/dev/reset', { method: 'POST' });
 }
