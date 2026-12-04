@@ -1,6 +1,10 @@
 .idea
 .env
-# Локальные дампы БД
+# Локальные дампы БД 
 /dumps/
 *.dump
 *.sql.gz
+# Python
+__pycache__/
+*.py[cod]
+.venv/
