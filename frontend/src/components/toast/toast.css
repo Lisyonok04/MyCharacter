@@ -1,0 +1,19 @@
+.xp-toast-stack {
+  position: fixed; top: 20px; right: 20px; z-index: 1000;
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.xp-toast {
+  display: flex; align-items: center; gap: 10px; padding: 12px 20px;
+  border-radius: 999px; color: #fff; font-weight: 700;
+  background: linear-gradient(90deg, #7c3aed, #a855f7);
+  box-shadow: 0 8px 24px rgba(124, 58, 237, .45);
+  animation: xp-toast-in .35s cubic-bezier(.2, .9, .3, 1.4);
+}
+.xp-toast__amount { font-size: 16px; letter-spacing: .06em; }
+.xp-toast__label {
+  font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: .14em;
+}
+@keyframes xp-toast-in {
+  from { transform: translateX(120%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}

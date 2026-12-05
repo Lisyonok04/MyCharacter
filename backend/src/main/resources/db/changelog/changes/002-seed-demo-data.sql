@@ -1,3 +1,5 @@
+--changeset seed:002-seed-demo-data
+
 INSERT INTO mc.players (id, nickname, email, character_name, level, total_xp, current_streak, last_active_date)
 VALUES (1, 'HelpMe', 'demo@mycharacter.ru', 'Авантюрист', 3, 250, 5, CURRENT_DATE);
 

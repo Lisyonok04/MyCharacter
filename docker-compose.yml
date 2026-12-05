@@ -36,10 +36,46 @@ services:
       DB_NAME: ${DB_NAME:-mycharacter}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-password}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-dev-only-insecure-secret}
+      AUTH_TOKEN_TTL_MINUTES: ${AUTH_TOKEN_TTL_MINUTES:-10080}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
 
-  # Веб-интерфейс к БД (опционально): docker compose --profile tools up -d -> http://localhost:8081
+  anticheat:
+    build:
+      context: ./anticheat
+      dockerfile: Dockerfile
+    container_name: mycharacter-anticheat
+    restart: unless-stopped
+    environment:
+      ANTI_CHEAT_MIN_INTERVAL_MS: ${ANTI_CHEAT_MIN_INTERVAL_MS:-3000}
+      ANTI_CHEAT_WINDOW_SECONDS: ${ANTI_CHEAT_WINDOW_SECONDS:-60}
+      ANTI_CHEAT_MAX_ACTIONS: ${ANTI_CHEAT_MAX_ACTIONS:-10}
+    ports:
+      - "${ANTI_CHEAT_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    container_name: mycharacter-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+      anticheat:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+
   adminer:
     image: adminer:latest
     container_name: mc-adminer
