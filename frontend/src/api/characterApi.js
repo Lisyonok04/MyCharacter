@@ -8,25 +8,33 @@ export function fetchCharacter(characterId) {
   return request(`/character/${characterId}`);
 }
 
-export function fetchBranches(playerId = 1) {
-  return request(`/character/branches?playerId=${playerId}`);
+export function fetchCharacterQuests(characterId) {
+  return request(`/character/${characterId}/quests`);
 }
 
-export function submitCharacterCategories(categories, playerId = 1) {
-  return request('/character/categories', {
+export function fetchBranches(playerId) {
+  const query = playerId ? `?playerId=${playerId}` : '';
+  return request(`/character/branches${query}`);
+}
+
+// branchIds — числовые id веток из /character/branches (не frontendId)
+export async function submitCharacterCategories(branchIds, playerId) {
+  await request('/character/categories', {
     method: 'POST',
-    body: JSON.stringify({ categories, playerId }),
+    body: JSON.stringify({ playerId, branchIds }),
   });
+  // Бэкенд отвечает только список выбранных веток, профиль перечитываем отдельно.
+  return fetchMe();
 }
 
-export function completeQuest(questId, playerId = 1) {
+export function completeQuest(questId, playerId) {
   return request(`/quests/${questId}/complete`, {
     method: 'POST',
     body: JSON.stringify({ playerId }),
   });
 }
 
-// Сброс демо-состояния (только для презентаций)
+// Сброс демо-состояния (для презентаций)
 export function resetDemo() {
   return request('/dev/reset', { method: 'POST' });
 }

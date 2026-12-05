@@ -8,13 +8,21 @@ import org.springframework.web.server.ResponseStatusException;
 import ru.mycharacter.api.models.BranchProgressDto;
 import ru.mycharacter.api.models.CharacterProfileResponse;
 import ru.mycharacter.api.models.PlayerStatDto;
+import ru.mycharacter.dto.BranchCatalogItemDto;
+import ru.mycharacter.entity.DevelopmentBranchEntity;
+import ru.mycharacter.entity.PlayerBranchEntity;
 import ru.mycharacter.entity.PlayerEntity;
+import ru.mycharacter.helper.BranchMappingHelper;
 import ru.mycharacter.helper.CharacterFormulaHelper;
+import ru.mycharacter.repository.DevelopmentBranchRepository;
 import ru.mycharacter.repository.PlayerBranchRepository;
 import ru.mycharacter.repository.PlayerRepository;
 import ru.mycharacter.repository.PlayerStatRepository;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +31,7 @@ public class CharacterService {
     private final PlayerRepository playerRepository;
     private final PlayerStatRepository playerStatRepository;
     private final PlayerBranchRepository playerBranchRepository;
+    private final DevelopmentBranchRepository developmentBranchRepository;
 
     @Transactional(readOnly = true)
     public CharacterProfileResponse getCharacterProfile(Long playerId) {
@@ -71,5 +80,37 @@ public class CharacterService {
         response.setStats(stats);
         response.setSelectedBranches(branches);
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public List<BranchCatalogItemDto> getAvailableBranches(Long playerId) {
+        Long resolvedPlayerId = playerId != null ? playerId : 1L;
+        if (!playerRepository.existsById(resolvedPlayerId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
+        }
+
+        Map<Long, PlayerBranchEntity> selected = playerBranchRepository.findByPlayerId(resolvedPlayerId)
+                .stream()
+                .collect(Collectors.toMap(pb -> pb.getBranch().getId(), pb -> pb, (a, b) -> a));
+
+        return developmentBranchRepository.findAll()
+                .stream()
+                .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
+                .sorted(Comparator.comparing(DevelopmentBranchEntity::getId))
+                .map(b -> {
+                    PlayerBranchEntity playerBranch = selected.get(b.getId());
+                    return new BranchCatalogItemDto(
+                            b.getId(),
+                            BranchMappingHelper.toFrontendId(b.getCode()),
+                            b.getCode(),
+                            b.getName(),
+                            BranchMappingHelper.getIcon(b.getCode()),
+                            b.getDescription(),
+                            playerBranch != null ? playerBranch.getBranchLevel() : 0,
+                            playerBranch != null ? playerBranch.getBranchXp() : 0,
+                            playerBranch != null
+                    );
+                })
+                .toList();
     }
 }

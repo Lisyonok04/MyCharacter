@@ -1,3 +1,5 @@
+--changeset seed:003-seed-frontend-categories
+
 INSERT INTO mc.development_branches (id, code, name, description)
 VALUES
     (5, 'SCIENCE', 'Наука', 'Научные статьи, эксперименты и расширение кругозора'),

@@ -61,3 +61,4 @@
   box-shadow: 0 8px 24px rgba(124, 58, 237, .35);
 }
 .onboarding__submit:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+.onboarding__state { color: #b6a8d9; text-align: center; padding: 24px 0; }

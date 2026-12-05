@@ -8,3 +8,12 @@
 __pycache__/
 *.py[cod]
 .venv/
+# Артефакты сборки (генерируются при запуске/сборке)
+backend/target/
+node_modules/
+dist/
+# Служебные файлы Eclipse/JDT (создаёт языковой сервер)
+.classpath
+.project
+.factorypath
+.settings/

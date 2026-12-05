@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchCharacter } from '../../api/characterApi.js';
+import { fetchCharacter, fetchCharacterQuests } from '../../api/characterApi.js';
 import XpProgressBar from './XpProgressBar.jsx';
 import QuestList from '../quests/QuestList.jsx';
 import './dashboard.css';
@@ -26,8 +26,9 @@ export default function Dashboard({ characterId, onChangePaths }) {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchCharacter(characterId)
-      .then((data) => setCharacter(data))
+    // Профиль и задания — два разных эндпоинта бэкенда, склеиваем в один объект вьюы.
+    Promise.all([fetchCharacter(characterId), fetchCharacterQuests(characterId)])
+      .then(([profile, quests]) => setCharacter({ ...profile, quests }))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [characterId]);
@@ -57,8 +58,9 @@ export default function Dashboard({ characterId, onChangePaths }) {
   const statXpToNext = 100;
 
   const quests = character.quests ?? [];
-  const currentXp = character.xp ?? character.totalXp ?? 0;
-  const xpToNext = character.xpToNextLevel ?? character.nextLevelXp ?? 1000;
+  // Бэкенд отдаёт уже посчитанные поля прогресса: xpIntoLevel / xpForNextLevel.
+  const currentXp = character.xpIntoLevel ?? character.xp ?? character.totalXp ?? 0;
+  const xpToNext = character.xpForNextLevel ?? character.xpToNextLevel ?? character.nextLevelXp ?? 1000;
 
   const handleNavClick = (id) => {
     if (id === 'paths' && onChangePaths) {

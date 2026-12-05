@@ -1,3 +1,5 @@
+--changeset init:003-skill-tree
+
 CREATE TABLE mc.skill_nodes (
     id BIGSERIAL PRIMARY KEY,
     branch_id BIGINT NOT NULL REFERENCES mc.development_branches(id) ON DELETE CASCADE,

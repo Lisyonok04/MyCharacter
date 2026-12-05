@@ -3,55 +3,48 @@ import CategoryCard from './CategoryCard.jsx';
 import { fetchBranches, submitCharacterCategories } from '../../api/characterApi.js';
 import './onboarding.css';
 
-const FALLBACK_CATEGORIES = [
-  { id: 'sport', title: 'Спорт и здоровье', icon: '🏋️', xp: 0 },
-  { id: 'languages', title: 'Иностранные языки', icon: '🗣️', xp: 0 },
-  { id: 'science', title: 'Наука', icon: '🔬', xp: 0 },
-  { id: 'cooking', title: 'Кулинария', icon: '🍽️', xp: 0 },
-  { id: 'music', title: 'Музыка', icon: '🎹', xp: 0 },
-  { id: 'coding', title: 'Программирование и наука', icon: '💻', xp: 0 },
-];
-
 const MAX_PATHS = 3;
 
-export default function OnboardingScreen({ onCompleted }) {
-  const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
+export default function OnboardingScreen({ characterId, onCompleted }) {
+  const [categories, setCategories] = useState([]);
   const [selected, setSelected] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
-    fetchBranches(1)
+    fetchBranches(characterId)
       .then((branches) => {
-        if (!active || !Array.isArray(branches) || branches.length === 0) return;
-        const mapped = branches.map((b) => ({
-          id: b.frontendId || b.code?.toLowerCase(),
+        if (!active) return;
+        const mapped = (branches ?? []).map((b) => ({
+          // branchId — числовой id ветки, его принимает POST /character/categories.
+          branchId: b.id,
+          // frontendId — стабильный ключ для разметки (sport, coding, ...).
+          uiKey: b.frontendId || b.code?.toLowerCase() || String(b.id),
           title: b.name,
           icon: b.icon || '📜',
           xp: b.branchXp ?? 0,
           selected: Boolean(b.selected),
         }));
         setCategories(mapped);
-        const preselected = mapped.filter((b) => b.selected).slice(0, MAX_PATHS).map((b) => b.id);
-        if (preselected.length > 0) {
-          setSelected(preselected);
-        }
+        setSelected(mapped.filter((b) => b.selected).slice(0, MAX_PATHS).map((b) => b.branchId));
       })
-      .catch(() => {
-        // Fallback to default categories if branches endpoint is unavailable
+      .catch((e) => setError(`Не удалось загрузить пути развития: ${e.message}`))
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [characterId]);
 
-  const toggleCategory = (id) =>
+  const toggleCategory = (branchId) =>
     setSelected((prev) =>
-      prev.includes(id)
-        ? prev.filter((c) => c !== id)
+      prev.includes(branchId)
+        ? prev.filter((id) => id !== branchId)
         : prev.length < MAX_PATHS
-          ? [...prev, id]
+          ? [...prev, branchId]
           : prev,
     );
 
@@ -59,7 +52,7 @@ export default function OnboardingScreen({ onCompleted }) {
     setSaving(true);
     setError(null);
     try {
-      const character = await submitCharacterCategories(selected, 1);
+      const character = await submitCharacterCategories(selected, characterId);
       onCompleted?.(character);
     } catch (e) {
       setError(e.message);
@@ -76,14 +69,16 @@ export default function OnboardingScreen({ onCompleted }) {
         <span className="onboarding__castle" aria-hidden>🏰</span>
       </header>
 
+      {loading && <div className="onboarding__state">Загружаем пути развития…</div>}
+
       <div className="onboarding__grid">
         {categories.map((c) => (
           <CategoryCard
-            key={c.id}
+            key={c.uiKey}
             {...c}
-            selected={selected.includes(c.id)}
+            selected={selected.includes(c.branchId)}
             disabled={selected.length >= MAX_PATHS}
-            onToggle={() => toggleCategory(c.id)}
+            onToggle={() => toggleCategory(c.branchId)}
           />
         ))}
       </div>
@@ -96,7 +91,7 @@ export default function OnboardingScreen({ onCompleted }) {
         <button
           type="button"
           className="onboarding__submit"
-          disabled={selected.length === 0 || saving}
+          disabled={selected.length === 0 || saving || loading}
           onClick={handleSubmit}
         >
           {saving ? 'Сохраняем…' : 'Начать путь'}

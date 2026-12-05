@@ -35,4 +35,7 @@ public class PlayerEntity {
 
     @Column(name = "last_active_date")
     private LocalDate lastActiveDate;
+
+    @Column(name = "password_hash", length = 255)
+    private String passwordHash;
 }

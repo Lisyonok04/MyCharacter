@@ -12,7 +12,8 @@ export default function App() {
 
   const routeByCharacter = useCallback((character) => {
     setCharacterId(character.id);
-    setScreen(character.categories?.length ? 'dashboard' : 'onboarding');
+    // У нового аккаунта нет выбранных веток — отправляем онбордить их.
+    setScreen(character.selectedBranches?.length ? 'dashboard' : 'onboarding');
   }, []);
 
   useEffect(() => {
@@ -29,15 +30,22 @@ export default function App() {
     setScreen('loading');
     fetchMe()
       .then(routeByCharacter)
-      .catch(() => setScreen('onboarding'));
+      .catch(() => setScreen('login'));
   };
 
   return (
     <XpToastProvider>
       {screen === 'loading' && <div className="dashboard__state">Загружаем путника…</div>}
       {screen === 'login' && <LoginScreen onAuthed={handleAuthed} />}
-      {screen === 'onboarding' && <OnboardingScreen onCompleted={routeByCharacter} />}
-      {screen === 'dashboard' && <Dashboard characterId={characterId} />}
+      {screen === 'onboarding' && (
+        <OnboardingScreen characterId={characterId} onCompleted={routeByCharacter} />
+      )}
+      {screen === 'dashboard' && (
+        <Dashboard
+          characterId={characterId}
+          onChangePaths={() => setScreen('onboarding')}
+        />
+      )}
     </XpToastProvider>
   );
 }

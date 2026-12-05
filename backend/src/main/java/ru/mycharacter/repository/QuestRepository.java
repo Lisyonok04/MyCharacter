@@ -1,5 +1,6 @@
 package ru.mycharacter.repository;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -8,6 +9,12 @@ import ru.mycharacter.entity.QuestEntity;
 import java.util.List;
 
 public interface QuestRepository extends JpaRepository<QuestEntity, Long> {
+
+    @EntityGraph(attributePaths = {"branch"})
+    List<QuestEntity> findAllByOrderByIdAsc();
+
+    @EntityGraph(attributePaths = {"branch"})
+    List<QuestEntity> findByBranchIdInOrderByIdAsc(List<Long> branchIds);
 
     @Query("""
             select q

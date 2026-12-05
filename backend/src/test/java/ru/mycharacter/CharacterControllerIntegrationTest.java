@@ -38,11 +38,17 @@ class CharacterControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(7));
 
+        // Реальный контракт: числовые id веток, а не строковые метки фронтенда.
         mockMvc.perform(post("/api/v1/character/categories")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"categories\":[\"sport\",\"coding\",\"music\"]}"))
+                        .content("{\"playerId\":1,\"branchIds\":[1,2,3]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.selectedBranches.length()").value(3));
+
+        mockMvc.perform(post("/api/v1/character/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":1,\"branchIds\":[1,2,3,4]}"))
+                .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/v1/character/1/quests"))
                 .andExpect(status().isOk())

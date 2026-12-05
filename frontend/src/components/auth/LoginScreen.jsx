@@ -28,9 +28,14 @@ export default function LoginScreen({ onAuthed }) {
 
 
   const handleReset = async () => {
-    try { await resetDemo(); } catch { /* мок может быть выключен */ }
+    // /dev/reset есть в реальном бэкенде, поэтому ошибку сети показываем, а не глотаем.
+    try {
+      await resetDemo();
+      setError(null);
+    } catch (err) {
+      setError(`Не удалось сбросить демо: ${err.message}`);
+    }
     logout();
-    setError(null);
   };
 
   return (

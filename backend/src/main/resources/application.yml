@@ -21,6 +21,12 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     enabled: true
 
+auth:
+  # Ключ подписи токенов (HMAC-SHA256). Вне локальной разработки задай свой AUTH_TOKEN_SECRET.
+  token-secret: ${AUTH_TOKEN_SECRET:dev-only-insecure-secret}
+  # Срок жизни токена в минутах, по умолчанию 7 дней.
+  token-ttl-minutes: ${AUTH_TOKEN_TTL_MINUTES:10080}
+
 management:
   endpoints:
     web:
