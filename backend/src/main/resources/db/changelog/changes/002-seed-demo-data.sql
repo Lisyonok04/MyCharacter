@@ -1,5 +1,7 @@
---changeset seed:002-seed-demo-data
-
+--liquibase formatted sql
+--changeset includeAll:raw
+--validCheckSum: 9:79c8352d79944c0258dc28ea2e6ed176
+--validCheckSum: 9:d14e81e5fd8eb438aedc13f83d00d6b8
 INSERT INTO mc.players (id, nickname, email, character_name, level, total_xp, current_streak, last_active_date)
 VALUES (1, 'HelpMe', 'demo@mycharacter.ru', 'Авантюрист', 3, 250, 5, CURRENT_DATE);
 
