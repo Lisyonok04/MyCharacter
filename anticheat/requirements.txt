@@ -1,0 +1,7 @@
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+# FastAPI 0.142+ тянет opentelemetry-api и включает собственную телеметрию.
+# В opentelemetry-api 1.46 у opentelemetry._logs.get_logger аргументы стали
+# только именованными -> TypeError на каждом запросе (HTTP 500, включая /healthz).
+# Пинним ниже 1.46, пока FastAPI не поправит вызов.
+opentelemetry-api>=1.27,<1.46

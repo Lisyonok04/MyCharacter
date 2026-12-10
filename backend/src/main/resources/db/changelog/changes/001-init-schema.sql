@@ -1,3 +1,4 @@
+--changeset init:001-init-schema
 CREATE SCHEMA IF NOT EXISTS mc;
 
 CREATE TABLE mc.players (
@@ -68,3 +69,4 @@ CREATE TABLE mc.quest_completions (
                                       xp_awarded INT NOT NULL,
                                       CONSTRAINT uq_player_quest_day UNIQUE (player_id, quest_id, completion_date)
 );
+
