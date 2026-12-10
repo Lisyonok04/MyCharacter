@@ -84,12 +84,11 @@ public class CharacterService {
 
     @Transactional(readOnly = true)
     public List<BranchCatalogItemDto> getAvailableBranches(Long playerId) {
-        Long resolvedPlayerId = playerId != null ? playerId : 1L;
-        if (!playerRepository.existsById(resolvedPlayerId)) {
+        if (!playerRepository.existsById(playerId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
         }
 
-        Map<Long, PlayerBranchEntity> selected = playerBranchRepository.findByPlayerId(resolvedPlayerId)
+        Map<Long, PlayerBranchEntity> selected = playerBranchRepository.findByPlayerId(playerId)
                 .stream()
                 .collect(Collectors.toMap(pb -> pb.getBranch().getId(), pb -> pb, (a, b) -> a));
 

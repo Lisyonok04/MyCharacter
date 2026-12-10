@@ -12,29 +12,22 @@ export function fetchCharacterQuests(characterId) {
   return request(`/character/${characterId}/quests`);
 }
 
-export function fetchBranches(playerId) {
-  const query = playerId ? `?playerId=${playerId}` : '';
-  return request(`/character/branches${query}`);
+export function fetchBranches() {
+  return request('/character/branches');
 }
 
 // branchIds — числовые id веток из /character/branches (не frontendId)
-export async function submitCharacterCategories(branchIds, playerId) {
+export async function submitCharacterCategories(branchIds) {
   await request('/character/categories', {
     method: 'POST',
-    body: JSON.stringify({ playerId, branchIds }),
+    body: JSON.stringify({ branchIds }),
   });
   // Бэкенд отвечает только список выбранных веток, профиль перечитываем отдельно.
   return fetchMe();
 }
 
-export function completeQuest(questId, playerId) {
+export function completeQuest(questId) {
   return request(`/quests/${questId}/complete`, {
     method: 'POST',
-    body: JSON.stringify({ playerId }),
   });
-}
-
-// Сброс демо-состояния (для презентаций)
-export function resetDemo() {
-  return request('/dev/reset', { method: 'POST' });
 }

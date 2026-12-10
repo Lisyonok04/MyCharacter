@@ -55,7 +55,7 @@ public class CategoryService {
     @Transactional
     public CategorySelectionResponse selectCategories(CategorySelectionRequest request) {
         Long playerId = request.playerId();
-        if (!playerRepository.existsById(playerId)) {
+        if (playerRepository.lockById(playerId).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
         }
 

@@ -24,11 +24,12 @@ export default function Dashboard({ characterId, onChangePaths }) {
   const [error, setError] = useState(null);
 
   const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
     // Профиль и задания — два разных эндпоинта бэкенда, склеиваем в один объект вьюы.
     Promise.all([fetchCharacter(characterId), fetchCharacterQuests(characterId)])
-      .then(([profile, quests]) => setCharacter({ ...profile, quests }))
+      .then(([profile, quests]) => {
+        setCharacter({ ...profile, quests });
+        setError(null);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [characterId]);
@@ -147,7 +148,7 @@ export default function Dashboard({ characterId, onChangePaths }) {
             </article>
           ))}
         </section>
-        <QuestList characterId={characterId} quests={quests} onQuestDone={load} />
+        <QuestList quests={quests} onQuestDone={load} />
       </main>
     </div>
   );

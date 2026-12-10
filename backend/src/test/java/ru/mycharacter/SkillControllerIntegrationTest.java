@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@Sql(statements =
+        "update mc.players set oidc_issuer='https://test.local/realm', oidc_subject='owner' where id=1")
 class SkillControllerIntegrationTest {
 
     @Autowired
@@ -21,7 +24,7 @@ class SkillControllerIntegrationTest {
 
     @Test
     void shouldReturnSkillTreeWithUnlockStatuses() throws Exception {
-        mockMvc.perform(get("/api/v1/skills").param("playerId", "1"))
+        mockMvc.perform(get("/api/v1/skills").with(PlayerTokens.forSubject("owner")).param("playerId", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nodes.length()").value(10))
                 .andExpect(jsonPath("$.nodes[0].code").value("FIT_START"))
