@@ -9,6 +9,10 @@ import java.util.Optional;
 
 public interface PlayerRepository extends JpaRepository<PlayerEntity, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PlayerEntity p where p.id = :id")
+    Optional<PlayerEntity> lockById(Long id);
+
     Optional<PlayerEntity> findByEmail(String email);
 
     boolean existsByEmail(String email);

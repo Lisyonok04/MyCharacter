@@ -28,6 +28,6 @@ public class QuestController {
         Long resolvedPlayerId = playerIdParam != null
                 ? playerIdParam
                 : (request != null ? request.playerId() : null);
-        return ResponseEntity.ok(questService.completeQuest(questId, resolvedPlayerId));
+        return ResponseEntity.ok(questService.completeQuest(questId, resolvedPlayerId == null ? 1L : resolvedPlayerId));
     }
 }

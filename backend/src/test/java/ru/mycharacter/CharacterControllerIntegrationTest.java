@@ -17,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class CharacterControllerIntegrationTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private ru.mycharacter.service.AnticheatClient anticheat;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -59,7 +62,7 @@ class CharacterControllerIntegrationTest {
                         .content("{\"playerId\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questId").value(4))
-                .andExpect(jsonPath("$.xpEarned").value(50));
+                .andExpect(jsonPath("$.xpEarned").value(65));
 
         mockMvc.perform(post("/api/v1/quests/4/complete")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import QuestItem from './QuestItem.jsx';
 import { completeQuest } from '../../api/characterApi.js';
-import { useXpToast } from '../toast/XpToast.jsx';
+import { useXpToast } from '../toast/useXpToast.js';
 import './quests.css';
 
 export default function QuestList({ characterId = 1, quests = [], onQuestDone }) {

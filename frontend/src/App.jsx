@@ -7,7 +7,7 @@ import { fetchMe } from './api/characterApi.js';
 import { getToken } from './api/http.js';
 
 export default function App() {
-  const [screen, setScreen] = useState('loading');
+  const [screen, setScreen] = useState(() => getToken() ? 'loading' : 'login');
   const [characterId, setCharacterId] = useState(null);
 
   const routeByCharacter = useCallback((character) => {
@@ -18,7 +18,6 @@ export default function App() {
 
   useEffect(() => {
     if (!getToken()) {
-      setScreen('login');
       return;
     }
     fetchMe()

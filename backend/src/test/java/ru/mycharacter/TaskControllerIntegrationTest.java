@@ -17,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class TaskControllerIntegrationTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private ru.mycharacter.service.AnticheatClient anticheat;
+
     @Autowired
     private MockMvc mockMvc;
 
