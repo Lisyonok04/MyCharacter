@@ -1,0 +1,100 @@
+#keycloak-bg {
+    --mc-surface: #201f28;
+    --mc-input: #17161d;
+    --mc-text: #f5f3ff;
+    --mc-muted: #c4b5fd;
+    --mc-focus: #a855f7;
+    color-scheme: dark;
+    background: #0e0d12;
+    color: var(--mc-text);
+    font-family: system-ui, sans-serif;
+}
+
+.pf-v5-c-login {
+    min-height: 100dvh;
+    padding: 1.5rem 1rem;
+    background: transparent;
+}
+
+.pf-v5-c-login__container {
+    width: min(100%, 28rem);
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+    padding: 0;
+}
+
+#kc-header { margin: 0; }
+
+#kc-header-wrapper {
+    font: 800 1rem/1.5 system-ui, sans-serif;
+    letter-spacing: .12em;
+}
+
+.pf-v5-c-login__main {
+    background: var(--mc-surface);
+    border: 1px solid #393244;
+    border-radius: 1rem;
+    box-shadow: 0 20px 60px rgb(0 0 0 / 45%);
+    padding: clamp(1.25rem, 5vw, 2rem);
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body,
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__main-footer-band {
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.pf-v5-c-login__main-header { margin-bottom: 1.25rem; }
+
+#kc-page-title {
+    color: #d8b4fe;
+    font: 800 1.4rem/1.25 system-ui, sans-serif;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.pf-v5-c-form__label-text { color: var(--mc-muted); }
+
+.pf-v5-c-form-control,
+.pf-v5-c-button.pf-m-control {
+    color: var(--mc-text);
+    background: var(--mc-input);
+    border: 1px solid #554b65;
+    border-radius: .6rem;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button.pf-m-control::after { border: 0; }
+
+.pf-v5-c-form-control:focus-within,
+#keycloak-bg :is(button, a):focus-visible {
+    outline: 2px solid var(--mc-focus);
+    outline-offset: 2px;
+}
+
+.pf-v5-c-form-control.pf-m-error { border-color: #f87171; }
+
+.pf-v5-c-button.pf-m-primary {
+    min-height: 2.75rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7136cf, #8941cb);
+    color: white;
+    font-weight: 700;
+    letter-spacing: .06em;
+}
+
+.pf-v5-c-button.pf-m-primary:hover { filter: brightness(1.1); }
+#keycloak-bg a { color: var(--mc-muted); }
+#keycloak-bg a:hover { color: var(--mc-text); }
+
+.pf-v5-c-form-control > :is(input, select) { color: var(--mc-text); }
+.pf-v5-c-form-control > input:focus-visible { outline: none; }
+#login-select-toggle {
+    background: var(--mc-input);
+    border-radius: inherit;
+}

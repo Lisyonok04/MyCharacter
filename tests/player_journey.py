@@ -35,9 +35,11 @@ def check_player_journey(url):
             wait.until(conditions.element_to_be_clickable((By.CSS_SELECTOR, selector))).click()
 
         browser.get(url)
-        wait.until(conditions.element_to_be_clickable((By.LINK_TEXT, "Register"))).click()
+        click("#kc-registration a")
+        field('[name="email"]')
+        assert not browser.find_elements(By.CSS_SELECTOR, '[name="firstName"], [name="lastName"]')
         for name, value in {
-            "firstName": "Test", "lastName": "Player", "email": username + "@example.test",
+            "email": username + "@example.test",
             "username": username, "password": password, "password-confirm": password,
         }.items():
             field(f'[name="{name}"]').send_keys(value)
