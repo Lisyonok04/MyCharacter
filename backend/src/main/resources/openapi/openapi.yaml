@@ -2,7 +2,10 @@ openapi: 3.0.3
 info:
   title: My Character Core Service API
   description: REST API для профиля игрока, категорий развития, заданий и дерева навыков
-  version: 1.1.0
+  version: 2.0.0
+
+security:
+  - bearerAuth: []
 
 paths:
   /api/v1/character/{id}:
@@ -82,7 +85,7 @@ paths:
       parameters:
         - name: playerId
           in: query
-          required: true
+          required: false
           schema:
             type: integer
             format: int64
@@ -114,7 +117,7 @@ paths:
             type: integer
             format: int64
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -138,7 +141,7 @@ paths:
       parameters:
         - name: playerId
           in: query
-          required: true
+          required: false
           schema:
             type: integer
             format: int64
@@ -150,7 +153,125 @@ paths:
               schema:
                 $ref: '#/components/schemas/SkillTreeResponse'
 
+  /api/v1/character/me:
+    get:
+      tags:
+      - Workflow
+      operationId: getMyCharacter
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterProfileResponse'
+        '404':
+          description: PLAYER_NOT_CREATED, аккаунту нужен персонаж
+    post:
+      tags:
+      - Workflow
+      operationId: createPlayer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPlayer'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterProfileResponse'
+
+  /api/v1/character/branches:
+    get:
+      tags:
+      - Workflow
+      operationId: getAvailableBranches
+      parameters:
+      - name: playerId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BranchCatalogItemDto'
+
+  /api/v1/character/{id}/quests:
+    get:
+      tags:
+      - Workflow
+      operationId: getCharacterQuests
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuestItemDto'
+
+  /api/v1/quests/{questId}/complete:
+    post:
+      tags:
+      - Workflow
+      operationId: completeQuest
+      parameters:
+      - name: questId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: playerId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteQuestRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompleteQuestResponse'
+        '409':
+          description: Задание уже выполнено
+        '429':
+          description: Античит ограничил частоту действий
+        '503':
+          description: Античит недоступен
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     CharacterProfileResponse:
       type: object
@@ -297,7 +418,6 @@ components:
     CategorySelectionRequest:
       type: object
       required:
-        - playerId
         - branchIds
       properties:
         playerId:
@@ -382,8 +502,6 @@ components:
 
     CompleteTaskRequest:
       type: object
-      required:
-        - playerId
       properties:
         playerId:
           type: integer
@@ -547,3 +665,115 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SkillNodeDto'
+
+    CompleteQuestRequest:
+      type: object
+      properties:
+        playerId:
+          type: integer
+          format: int64
+
+    CompleteQuestResponse:
+      type: object
+      properties:
+        questId:
+          type: integer
+          format: int64
+        xpEarned:
+          type: integer
+          format: int32
+        level:
+          type: integer
+          format: int32
+        totalXp:
+          type: integer
+          format: int32
+        nextLevelXp:
+          type: integer
+          format: int32
+        currentStreak:
+          type: integer
+          format: int32
+
+    NewPlayer:
+      type: object
+      properties:
+        nickname:
+          type: string
+          maxLength: 64
+          minLength: 0
+        characterName:
+          type: string
+          maxLength: 64
+          minLength: 0
+      required:
+      - characterName
+      - nickname
+
+    QuestStatRewardDto:
+      type: object
+      properties:
+        statCode:
+          type: string
+        statName:
+          type: string
+        pointsReward:
+          type: integer
+          format: int32
+
+    QuestItemDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        branchId:
+          type: integer
+          format: int64
+        branchCode:
+          type: string
+        categoryTitle:
+          type: string
+        icon:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        difficulty:
+          type: integer
+          format: int32
+        xpReward:
+          type: integer
+          format: int32
+        completed:
+          type: boolean
+        stats:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestStatRewardDto'
+
+    BranchCatalogItemDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        frontendId:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        icon:
+          type: string
+        description:
+          type: string
+        branchLevel:
+          type: integer
+          format: int32
+        branchXp:
+          type: integer
+          format: int32
+        selected:
+          type: boolean

@@ -5,3 +5,4 @@ uvicorn>=0.32,<1
 # только именованными -> TypeError на каждом запросе (HTTP 500, включая /healthz).
 # Пинним ниже 1.46, пока FastAPI не поправит вызов.
 opentelemetry-api>=1.27,<1.46
+PyJWT[crypto]>=2.12,<3

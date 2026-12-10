@@ -18,7 +18,7 @@ public class PlayerEntity {
     @Column(name = "nickname", nullable = false, unique = true, length = 64)
     private String nickname;
 
-    @Column(name = "email", nullable = false, unique = true, length = 128)
+    @Column(name = "email", unique = true, length = 128)
     private String email;
 
     @Column(name = "character_name", nullable = false, length = 64)
@@ -36,6 +36,9 @@ public class PlayerEntity {
     @Column(name = "last_active_date")
     private LocalDate lastActiveDate;
 
-    @Column(name = "password_hash", length = 255)
-    private String passwordHash;
+    @Column(name = "oidc_issuer")
+    private String oidcIssuer;
+
+    @Column(name = "oidc_subject")
+    private String oidcSubject;
 }

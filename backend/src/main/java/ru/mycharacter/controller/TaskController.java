@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.mycharacter.dto.CompleteTaskRequest;
 import ru.mycharacter.dto.CompleteTaskResponse;
 import ru.mycharacter.dto.TaskListResponse;
+import ru.mycharacter.security.CurrentPlayer;
 import ru.mycharacter.service.TaskService;
 
 @RestController
@@ -20,21 +21,22 @@ import ru.mycharacter.service.TaskService;
 @RequiredArgsConstructor
 public class TaskController {
 
+    private final CurrentPlayer currentPlayer;
     private final TaskService taskService;
 
     @GetMapping("/tasks")
     public ResponseEntity<TaskListResponse> getTasks(
-            @RequestParam Long playerId,
+            @RequestParam(required = false) Long playerId,
             @RequestParam(required = false) Long branchId
     ) {
-        return ResponseEntity.ok(taskService.getTasks(playerId, branchId));
+        return ResponseEntity.ok(taskService.getTasks(currentPlayer.requireId(playerId), branchId));
     }
 
     @PostMapping("/tasks/{id}/complete")
     public ResponseEntity<CompleteTaskResponse> completeTask(
             @PathVariable Long id,
-            @Valid @RequestBody CompleteTaskRequest request
+            @Valid @RequestBody(required = false) CompleteTaskRequest request
     ) {
-        return ResponseEntity.ok(taskService.completeTask(id, request.playerId()));
+        return ResponseEntity.ok(taskService.completeTask(id, currentPlayer.requireId(request == null ? null : request.playerId())));
     }
 }

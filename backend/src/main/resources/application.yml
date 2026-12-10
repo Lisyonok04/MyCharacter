@@ -2,6 +2,28 @@ server:
   port: 8080
 
 spring:
+  http:
+    client:
+      factory: simple
+      connect-timeout: 2s
+      read-timeout: 3s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER:http://localhost:8180/realms/mycharacter}
+          jwk-set-uri: ${OIDC_INTERNAL_REALM:${spring.security.oauth2.resourceserver.jwt.issuer-uri}}/protocol/openid-connect/certs
+          audiences: character-api
+      client:
+        registration:
+          anticheat:
+            provider: keycloak
+            client-id: backend-service
+            client-secret: ${BACKEND_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${OIDC_INTERNAL_REALM:${spring.security.oauth2.resourceserver.jwt.issuer-uri}}/protocol/openid-connect/token
   application:
     name: mycharacter-backend
   datasource:
@@ -21,12 +43,6 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     enabled: true
 
-auth:
-  # Ключ подписи токенов (HMAC-SHA256). Вне локальной разработки задай свой AUTH_TOKEN_SECRET.
-  token-secret: ${AUTH_TOKEN_SECRET:dev-only-insecure-secret}
-  # Срок жизни токена в минутах, по умолчанию 7 дней.
-  token-ttl-minutes: ${AUTH_TOKEN_TTL_MINUTES:10080}
-
 management:
   endpoints:
     web:
@@ -34,7 +50,7 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: always
+      show-details: never
 
 springdoc:
   packages-to-scan: ru.mycharacter.controller

@@ -1,8 +1,9 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .config import get_settings
+from .security import require_backend
 from .ratelimit import RateLimiter
 
 settings = get_settings()
@@ -43,6 +44,7 @@ def healthz() -> dict[str, str]:
 @app.post(
     "/api/v1/security/validate-action",
     response_model=DecisionResponse,
+    dependencies=[Depends(require_backend)],
     summary="Проверить частоту действия игрока",
 )
 def validate_action(payload: ValidateActionRequest) -> JSONResponse:

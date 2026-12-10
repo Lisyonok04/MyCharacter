@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { XpToastProvider } from './components/toast/XpToast.jsx';
-import LoginScreen from './components/auth/LoginScreen.jsx';
+import CreatePlayer from './components/auth/CreatePlayer.jsx';
 import OnboardingScreen from './components/onboarding/OnboardingScreen.jsx';
 import Dashboard from './components/dashboard/Dashboard.jsx';
 import { fetchMe } from './api/characterApi.js';
-import { getToken } from './api/http.js';
+import { logout } from './api/authApi.js';
 
 export default function App() {
-  const [screen, setScreen] = useState(() => getToken() ? 'loading' : 'login');
+  const [screen, setScreen] = useState('loading');
   const [characterId, setCharacterId] = useState(null);
 
   const routeByCharacter = useCallback((character) => {
@@ -17,25 +17,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!getToken()) {
-      return;
-    }
-    fetchMe()
-      .then(routeByCharacter)
-      .catch(() => setScreen('login'));
+    let active = true;
+    fetchMe().then(profile => {
+      if (active) routeByCharacter(profile);
+    }).catch(error => {
+      if (active) setScreen(error.status === 404 && error.message === 'PLAYER_NOT_CREATED' ? 'create' : 'error');
+    });
+    return () => { active = false; };
   }, [routeByCharacter]);
-
-  const handleAuthed = () => {
-    setScreen('loading');
-    fetchMe()
-      .then(routeByCharacter)
-      .catch(() => setScreen('login'));
-  };
 
   return (
     <XpToastProvider>
       {screen === 'loading' && <div className="dashboard__state">Загружаем путника…</div>}
-      {screen === 'login' && <LoginScreen onAuthed={handleAuthed} />}
+      <button type="button" className="session-logout" onClick={logout}>Выйти</button>
+      {screen === 'error' && <p role="alert">Не удалось загрузить профиль. <button onClick={() => location.reload()}>Повторить</button></p>}
+      {screen === 'create' && <CreatePlayer onCreated={routeByCharacter} />}
       {screen === 'onboarding' && (
         <OnboardingScreen characterId={characterId} onCompleted={routeByCharacter} />
       )}
