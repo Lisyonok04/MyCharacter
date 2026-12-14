@@ -52,6 +52,8 @@ docker compose up --build -d
 | **Античит** | http://localhost:8000 (открытый Swagger: http://localhost:8000/docs) |
 | **Healthcheck приложения и БД** | http://localhost:8080/actuator/health |
 | **Healthcheck античита** | http://localhost:8000/healthz |
+| **Prometheus (метрики БД)** | http://localhost:9090 |
+| **Grafana (дашборды)** | http://localhost:3001 (логин/пароль: `admin`/`admin`) |
 
 Порты задаются в `.env`: `FRONTEND_PORT`, `BACKEND_PORT`, `ANTI_CHEAT_PORT`, `DB_EXTERNAL_PORT`.
 
@@ -147,6 +149,26 @@ Vite поднимется на http://localhost:5173 и проксирует `/a
 ```bash
 docker compose --profile tools up -d
 ```
+
+---
+
+## Мониторинг (Prometheus + Grafana)
+
+Сбор метрик PostgreSQL подключён через `postgres-exporter` — отдельный сервис в `docker-compose.yml`, который подключается к БД и отдаёт метрики (соединения, транзакции, кэш, дедлоки и т.д.), а Prometheus их периодически забирает. Код приложений при этом не меняется.
+
+| Сервис | Назначение | Адрес |
+| :--- | :--- | :--- |
+| **Prometheus** | сбор и хранение метрик | http://localhost:9090 |
+| **Grafana** | визуализация (дашборд «PostgreSQL» создаётся автоматически) | http://localhost:3001 |
+| **postgres-exporter** | метрики PostgreSQL для Prometheus | http://localhost:9187/metrics |
+
+Всё поднимается вместе с основным стеком (`docker compose up -d`), отдельно включать ничего не нужно. Доступ к Grafana: `admin`/`admin` (задаётся в `.env` через `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD`), порты — `PROMETHEUS_PORT`, `GRAFANA_PORT`, `POSTGRES_EXPORTER_PORT`.
+
+Конфиги лежат в папке `monitoring/`:
+
+* `monitoring/prometheus/prometheus.yml` — что и как скрейпит Prometheus
+* `monitoring/grafana/provisioning/` — автоматическое подключение датасource Prometheus и дашбордов
+* `monitoring/grafana/dashboards/postgresql.json` — дашборд «PostgreSQL»
 
 ---
 
