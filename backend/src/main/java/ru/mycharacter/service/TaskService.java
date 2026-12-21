@@ -54,7 +54,7 @@ public class TaskService {
                 ? questRepository.findAllWithBranch()
                 : questRepository.findByBranchIdWithBranch(branchId);
 
-        Set<Long> selectedBranchIds = playerBranchRepository.findByPlayerId(playerId).stream()
+        Set<Long> selectedBranchIds = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId).stream()
                 .map(pb -> pb.getBranch().getId())
                 .collect(Collectors.toSet());
 
@@ -95,7 +95,7 @@ public class TaskService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
 
         Long branchId = quest.getBranch().getId();
-        PlayerBranchEntity playerBranch = playerBranchRepository.findByPlayerIdAndBranchId(playerId, branchId)
+        PlayerBranchEntity playerBranch = playerBranchRepository.findByPlayerIdAndBranchIdAndSelectedTrue(playerId, branchId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Сначала выберите категорию этого задания"

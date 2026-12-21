@@ -35,7 +35,7 @@ public class CategoryService {
     public CategoryListResponse getAvailableCategories(Long playerId) {
         Set<Long> selectedIds = playerId == null
                 ? Set.of()
-                : playerBranchRepository.findByPlayerId(playerId).stream()
+                : playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId).stream()
                 .map(pb -> pb.getBranch().getId())
                 .collect(Collectors.toSet());
 
@@ -81,10 +81,13 @@ public class CategoryService {
             );
         }
 
-        playerBranchRepository.deleteByPlayerIdAndBranchIdNotIn(playerId, branchIds);
+        // Keep earned XP and levels when a player temporarily deselects a branch.
+        var existing = playerBranchRepository.findByPlayerId(playerId);
+        existing.forEach(pb -> pb.setSelected(branchIds.contains(pb.getBranch().getId())));
+        Set<Long> knownIds = existing.stream().map(pb -> pb.getBranch().getId()).collect(Collectors.toSet());
 
         for (DevelopmentBranchEntity branch : branches) {
-            if (playerBranchRepository.findByPlayerIdAndBranchId(playerId, branch.getId()).isEmpty()) {
+            if (!knownIds.contains(branch.getId())) {
                 PlayerBranchEntity playerBranch = new PlayerBranchEntity();
                 playerBranch.setPlayerId(playerId);
                 playerBranch.setBranch(branch);
@@ -94,7 +97,7 @@ public class CategoryService {
             }
         }
 
-        List<BranchProgressDto> selectedBranches = playerBranchRepository.findByPlayerId(playerId).stream()
+        List<BranchProgressDto> selectedBranches = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId).stream()
                 .map(pb -> {
                     BranchProgressDto dto = new BranchProgressDto();
                     dto.setBranchId(pb.getBranch().getId());

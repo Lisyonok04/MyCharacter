@@ -54,4 +54,20 @@ class CategoryControllerIntegrationTest {
                 .andExpect(jsonPath("$.playerId").value(1))
                 .andExpect(jsonPath("$.selectedBranches.length()").value(3));
     }
+
+    @Test
+    void reselectingBranchRestoresItsLevelAndXp() throws Exception {
+        var user = PlayerTokens.forSubject("owner");
+        mockMvc.perform(post("/api/v1/character/categories").with(user)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"branchIds\":[2]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedBranches.length()").value(1))
+                .andExpect(jsonPath("$.selectedBranches[0].branchId").value(2));
+
+        mockMvc.perform(post("/api/v1/character/categories").with(user)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"branchIds\":[1]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedBranches[0].branchXp").value(120))
+                .andExpect(jsonPath("$.selectedBranches[0].branchLevel").value(2));
+    }
 }

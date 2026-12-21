@@ -50,7 +50,7 @@ public class CharacterService {
                 })
                 .toList();
 
-        List<BranchProgressDto> branches = playerBranchRepository.findByPlayerId(playerId)
+        List<BranchProgressDto> branches = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId)
                 .stream()
                 .map(pb -> {
                     BranchProgressDto dto = new BranchProgressDto();
@@ -88,7 +88,7 @@ public class CharacterService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
         }
 
-        Map<Long, PlayerBranchEntity> selected = playerBranchRepository.findByPlayerId(playerId)
+        Map<Long, PlayerBranchEntity> progress = playerBranchRepository.findByPlayerId(playerId)
                 .stream()
                 .collect(Collectors.toMap(pb -> pb.getBranch().getId(), pb -> pb, (a, b) -> a));
 
@@ -97,7 +97,7 @@ public class CharacterService {
                 .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
                 .sorted(Comparator.comparing(DevelopmentBranchEntity::getId))
                 .map(b -> {
-                    PlayerBranchEntity playerBranch = selected.get(b.getId());
+                    PlayerBranchEntity playerBranch = progress.get(b.getId());
                     return new BranchCatalogItemDto(
                             b.getId(),
                             BranchMappingHelper.toFrontendId(b.getCode()),
@@ -107,7 +107,7 @@ public class CharacterService {
                             b.getDescription(),
                             playerBranch != null ? playerBranch.getBranchLevel() : 0,
                             playerBranch != null ? playerBranch.getBranchXp() : 0,
-                            playerBranch != null
+                            playerBranch != null && playerBranch.isSelected()
                     );
                 })
                 .toList();

@@ -25,4 +25,7 @@ public class PlayerBranchEntity {
 
     @Column(name = "branch_xp", nullable = false)
     private Integer branchXp;
+
+    @Column(nullable = false)
+    private boolean selected = true;
 }

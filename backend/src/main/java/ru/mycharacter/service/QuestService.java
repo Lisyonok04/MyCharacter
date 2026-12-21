@@ -43,7 +43,7 @@ public class QuestService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found");
         }
 
-        List<Long> branchIds = playerBranchRepository.findByPlayerId(playerId)
+        List<Long> branchIds = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId)
                 .stream()
                 .map(pb -> pb.getBranch().getId())
                 .toList();
