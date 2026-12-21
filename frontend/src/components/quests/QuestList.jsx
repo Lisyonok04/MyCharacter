@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import QuestItem from './QuestItem.jsx';
 import { completeQuest } from '../../api/characterApi.js';
-import { useXpToast } from '../toast/XpToast.jsx';
+import { useXpToast } from '../toast/useXpToast.js';
 import './quests.css';
 
-export default function QuestList({ characterId = 1, quests = [], onQuestDone }) {
+export default function QuestList({ quests = [], onQuestDone }) {
   const { showXp } = useXpToast();
   const [completedIds, setCompletedIds] = useState(() => new Set());
   const [busyId, setBusyId] = useState(null);
@@ -34,7 +34,7 @@ export default function QuestList({ characterId = 1, quests = [], onQuestDone })
     setBusyId(quest.id);
     setErrors((prev) => ({ ...prev, [quest.id]: null }));
     try {
-      const res = await completeQuest(quest.id, characterId);
+      const res = await completeQuest(quest.id);
       const earned = res?.xpEarned ?? quest.xpReward ?? 25;
       setCompletedIds((prev) => new Set(prev).add(quest.id));
       showXp(earned, quest.categoryTitle ?? '');

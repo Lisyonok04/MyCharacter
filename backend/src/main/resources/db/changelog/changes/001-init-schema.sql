@@ -1,4 +1,7 @@
---changeset init:001-init-schema
+--liquibase formatted sql
+--changeset includeAll:raw
+--validCheckSum: 9:0034441145789f858e46014e5feb5e44
+--validCheckSum: 9:5317600a6f5a3eb1b22f7fb86cfd6c71
 CREATE SCHEMA IF NOT EXISTS mc;
 
 CREATE TABLE mc.players (

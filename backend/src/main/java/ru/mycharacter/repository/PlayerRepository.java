@@ -1,6 +1,8 @@
 package ru.mycharacter.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import ru.mycharacter.entity.PlayerEntity;
@@ -9,13 +11,13 @@ import java.util.Optional;
 
 public interface PlayerRepository extends JpaRepository<PlayerEntity, Long> {
 
-    Optional<PlayerEntity> findByEmail(String email);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PlayerEntity p where p.id = :id")
+    Optional<PlayerEntity> lockById(Long id);
 
-    boolean existsByEmail(String email);
+    Optional<PlayerEntity> findByOidcIssuerAndOidcSubject(String issuer, String subject);
 
-    boolean existsByNicknameIgnoreCase(String nickname);
-
-    /** Обнуляет прогресс всех аккаунтов (для /dev/reset), сами аккаунты и их пароли остаются. */
+    /** Обнуляет прогресс всех аккаунтов для демонстрационного стенда. */
     @Modifying(clearAutomatically = true)
     @Query("""
             update PlayerEntity p

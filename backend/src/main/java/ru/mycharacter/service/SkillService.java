@@ -39,7 +39,7 @@ public class SkillService {
         PlayerEntity player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found"));
 
-        Map<Long, Integer> branchLevels = playerBranchRepository.findByPlayerId(playerId).stream()
+        Map<Long, Integer> branchLevels = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId).stream()
                 .collect(Collectors.toMap(
                         pb -> pb.getBranch().getId(),
                         pb -> pb.getBranchLevel()

@@ -11,7 +11,7 @@
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
       "id": 1,
-      "targets": [{"refId": "A", "expr": "pg_up", "legendFormat": "up"}],
+      "targets": [{"refId": "A", "expr": "pg_up{job=\"postgres\"} or (0 * up{job=\"postgres\"})", "instant": true, "range": false, "legendFormat": "up"}],
       "fieldConfig": {
         "defaults": {
           "color": {"mode": "thresholds"},
@@ -39,7 +39,7 @@
     },
     {
       "type": "stat",
-      "title": "Активные соединения",
+      "title": "Открытые соединения",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
       "id": 2,
@@ -389,16 +389,16 @@
   "templating": {
     "list": [
       {
-        "current": {"selected": false, "text": "mycharacter", "value": "mycharacter"},
+        "current": {},
         "datasource": {"type": "prometheus", "uid": "prometheus"},
-        "definition": "label_values(pg_stat_database_numbackends, datname)",
+        "definition": "label_values(pg_stat_activity_count{usename=\"mc_exporter\"}, datname)",
         "hide": 0,
         "includeAll": false,
         "label": "База данных",
         "multi": false,
         "name": "database",
         "options": [],
-        "query": {"query": "label_values(pg_stat_database_numbackends, datname)", "refId": "PrometheusVariableQueryEditor-VariableQuery"},
+        "query": {"query": "label_values(pg_stat_activity_count{usename=\"mc_exporter\"}, datname)", "refId": "PrometheusVariableQueryEditor-VariableQuery"},
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,

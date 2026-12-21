@@ -1,11 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import './toast.css';
 
-const ToastContext = createContext(null);
-
-export function useXpToast() {
-  return useContext(ToastContext);
-}
+import { ToastContext } from './useXpToast.js';
 
 export function XpToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);

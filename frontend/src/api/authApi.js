@@ -1,23 +1,13 @@
-import { request, setToken, clearToken } from './http.js';
+import Keycloak from 'keycloak-js';
 
-export async function register({ email, password, nickname }) {
-  const data = await request('/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ email, password, nickname }),
-  });
-  setToken(data.token);
-  return data;
-}
+export const session = new Keycloak({
+  url: import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8180',
+  realm: 'mycharacter',
+  clientId: 'mycharacter-web',
+});
 
-export async function login({ email, password }) {
-  const data = await request('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  });
-  setToken(data.token);
-  return data;
-}
-
-export function logout() {
-  clearToken();
-}
+const redirectUri = window.location.origin + '/';
+export const initializeSession = () => session.init({
+  onLoad: 'login-required', pkceMethod: 'S256', redirectUri, checkLoginIframe: false,
+});
+export const logout = () => session.logout({ redirectUri });
