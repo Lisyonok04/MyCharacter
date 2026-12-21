@@ -5,9 +5,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -45,5 +47,12 @@ class AuthControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"playerId\":1}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/dev/reset").with(user)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void demoRoleAloneDoesNotGrantGameAccess() throws Exception {
+        var roleOnly = jwt().authorities(new SimpleGrantedAuthority("ROLE_demo-admin"));
+        mvc.perform(post("/api/v1/dev/reset").with(roleOnly)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/character/me").with(roleOnly)).andExpect(status().isForbidden());
     }
 }

@@ -131,6 +131,10 @@ paths:
                 $ref: '#/components/schemas/CompleteTaskResponse'
         '409':
           description: Задание уже выполнено сегодня
+        '429':
+          description: Античит ограничил частоту действий
+        '503':
+          description: Античит недоступен
 
   /api/v1/skills:
     get:
@@ -184,6 +188,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CharacterProfileResponse'
+        '409':
+          description: Ник уже занят
 
   /api/v1/character/branches:
     get:

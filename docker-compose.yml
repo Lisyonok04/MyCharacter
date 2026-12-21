@@ -20,6 +20,7 @@ services:
       start_period: 10s
 
   keycloak-db:
+    restart: unless-stopped
     image: postgres:18
     environment:
       POSTGRES_DB: keycloak
@@ -34,6 +35,7 @@ services:
       retries: 20
 
   keycloak:
+    restart: unless-stopped
     image: quay.io/keycloak/keycloak:26.8.2
     command: ["start", "--import-realm"]
     depends_on:

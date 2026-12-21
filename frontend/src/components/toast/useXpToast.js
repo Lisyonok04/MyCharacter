@@ -5,4 +5,3 @@ export const ToastContext = createContext(null);
 export function useXpToast() {
   return useContext(ToastContext);
 }
-

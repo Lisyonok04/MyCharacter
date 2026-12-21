@@ -46,10 +46,10 @@ React входит через публичный клиент `mycharacter-web` 
 | --- | --- |
 | Найти своего персонажа | `GET /api/v1/character/me`. До создания профиля возвращает `404` и `message=PLAYER_NOT_CREATED` |
 | Создать персонажа | `POST /api/v1/character/me` с `{"nickname":"Hero","characterName":"Путник"}`. Занятый ник возвращает `409` |
-| Выбрать пути | `GET /api/v1/character/branches` и `POST /api/v1/character/categories` с `{"branchIds":[1,2]}` |
+| Выбрать пути (при смене сохраняются XP и уровни прежних путей) | `GET /api/v1/character/branches` и `POST /api/v1/character/categories` с `{"branchIds":[1,2]}` |
 | Прочитать задания | `GET /api/v1/character/{id}/quests` для собственного персонажа |
 | Выполнить задание | `POST /api/v1/quests/{questId}/complete`. Backend определяет игрока по токену. Старый маршрут `/api/v1/tasks/{id}/complete` применяет те же правила |
-| Сбросить демо-прогресс всех игроков | Только экземпляр с профилем Spring `demo-tools` и пользователь с явно назначенной realm-ролью `demo-admin`. После назначения роли нужен новый токен. Метод `POST /api/v1/dev/reset` |
+| Сбросить демо-прогресс всех игроков | Только экземпляр с профилем Spring `demo-tools` и пользователь с правом `character.play` и явно назначенной realm-ролью `demo-admin`. После назначения роли нужен новый токен. Метод `POST /api/v1/dev/reset` |
 
 Для игрового API передавай `Authorization: Bearer <access_token>`. Запрос без действительного токена получает `401`, запрос к чужому игроку получает `403`. В Swagger UI токен можно передать кнопкой **Authorize**.
 
