@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-compose=(docker compose -f compose.secure.yaml)
+compose=(docker compose -f docker-compose.yml)
 "${compose[@]}" config --quiet
 for name in db_app db_monitor keycloak_db db_admin kc_admin_db; do
     test -s ".secure/secrets/$name"

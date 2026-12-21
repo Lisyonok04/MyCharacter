@@ -1,4 +1,4 @@
-"""Integration checks for compose.secure.yaml. Run from the repository root."""
+"""Integration checks for docker-compose.yml. Run from the repository root."""
 import base64
 import json
 import ssl
@@ -13,7 +13,7 @@ context = ssl.create_default_context(cafile=".secure/ca/browser.crt")
 
 def inside(service, *command, script=None):
     return subprocess.run(
-        ["docker", "compose", "-f", "compose.secure.yaml", "exec", "-T", service, *command],
+        ["docker", "compose", "-f", "docker-compose.yml", "exec", "-T", service, *command],
         input=script, stdout=subprocess.PIPE, text=True, check=True,
     ).stdout.strip()
 
@@ -111,6 +111,7 @@ def check_database():
 
 
 def check_metrics():
+    inside("prometheus", "sh", "/wait-metrics.sh")
     password = Path(".secure/secrets/grafana_admin").read_bytes().strip()
     token = base64.b64encode(b"admin:" + password).decode()
 

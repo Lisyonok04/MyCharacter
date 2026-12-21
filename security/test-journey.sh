@@ -6,4 +6,4 @@ openssl verify -CAfile .secure/ca/browser.crt -verify_hostname localhost .secure
 TEST_WEB_SPKI=$(openssl x509 -in .secure/web/cert.pem -noout -pubkey \
     | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64)
 export TEST_WEB_SPKI
-exec uv run tests/player_journey.py https://localhost:3443
+exec uv run tests/player_journey.py https://localhost:3443 "$@"

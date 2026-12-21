@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Local PKI only. Never copy a CA private key into a container.
+# The offline bootstrap job is the only container with access to CA keys.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 mkdir -p .secure
 chmod 700 .secure
 cd .secure
-mkdir -p secrets ca
+mkdir -p secrets ca demo
 for name in kc_admin_db db_admin db_app db_monitor keycloak_db keycloak_admin backend_client grafana_admin; do
     if [[ ! -e secrets/$name ]]; then
         openssl rand -hex 32 | tr -d '\n' >"secrets/$name"
@@ -35,6 +35,7 @@ issue() {
         openssl x509 -in "$service/cert.pem" -checkend 604800 -noout >/dev/null; then
         return
     fi
+    touch reload-required
     if [[ -e "$service/key.pem" ]]; then chmod u+w "$service"/*; fi
     openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
         -keyout "$service/key.pem" -subj "/CN=$service" |
@@ -64,4 +65,4 @@ for service in gateway grafana-client; do
     issue "$service" internal "DNS:$service" clientAuth
 done
 
-echo "Browser CA: $PWD/ca/browser.crt"
+openssl x509 -in ca/browser.crt -noout -fingerprint -sha256
