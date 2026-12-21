@@ -55,4 +55,23 @@ class AuthControllerIntegrationTest {
         mvc.perform(post("/api/v1/dev/reset").with(roleOnly)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/character/me").with(roleOnly)).andExpect(status().isForbidden());
     }
+
+    @Test
+    void errorsHaveSafeJsonAndACorrelationId() throws Exception {
+        mvc.perform(get("/api/v1/character/me").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(header().exists("X-Request-ID"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.trace").doesNotExist());
+        var owner = PlayerTokens.forSubject("owner");
+        mvc.perform(get("/api/v1/not-found").with(owner))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
+        mvc.perform(get("/api/v1/tasks?branchId=invalid").with(owner))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
+        mvc.perform(post("/api/v1/dev/reset").with(owner))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
+        mvc.perform(get("/actuator/prometheus").with(owner)).andExpect(status().isForbidden());
+    }
 }

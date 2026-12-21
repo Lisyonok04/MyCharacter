@@ -53,6 +53,7 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      DEV_ORIGIN: http://localhost:5173
       BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
     volumes:
       - ./keycloak/themes/mycharacter:/opt/keycloak/themes/mycharacter:ro

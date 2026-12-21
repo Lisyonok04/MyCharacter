@@ -11,6 +11,11 @@
   "enabled": true,
   "registrationAllowed": true,
   "bruteForceProtected": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
   "passwordPolicy": "length(12)",
   "accessTokenLifespan": 300,
   "clientScopes": [
@@ -95,15 +100,15 @@
       "standardFlowEnabled": true,
       "redirectUris": [
         "${WEB_ORIGIN}/",
-        "http://localhost:5173/"
+        "${DEV_ORIGIN}/"
       ],
       "webOrigins": [
         "${WEB_ORIGIN}",
-        "http://localhost:5173"
+        "${DEV_ORIGIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${WEB_ORIGIN}/##http://localhost:5173/"
+        "post.logout.redirect.uris": "${WEB_ORIGIN}/##${DEV_ORIGIN}/"
       },
       "defaultClientScopes": [
         "basic",

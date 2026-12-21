@@ -15,13 +15,13 @@ public class PlayerEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "nickname", nullable = false, unique = true, length = 64)
+    @Column(name = "nickname", updatable = false, nullable = false, unique = true, length = 64)
     private String nickname;
 
-    @Column(name = "email", unique = true, length = 128)
+    @Column(name = "email", updatable = false, unique = true, length = 128)
     private String email;
 
-    @Column(name = "character_name", nullable = false, length = 64)
+    @Column(name = "character_name", updatable = false, nullable = false, length = 64)
     private String characterName;
 
     @Column(name = "level", nullable = false)
@@ -36,9 +36,9 @@ public class PlayerEntity {
     @Column(name = "last_active_date")
     private LocalDate lastActiveDate;
 
-    @Column(name = "oidc_issuer")
+    @Column(name = "oidc_issuer", updatable = false)
     private String oidcIssuer;
 
-    @Column(name = "oidc_subject")
+    @Column(name = "oidc_subject", updatable = false)
     private String oidcSubject;
 }

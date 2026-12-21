@@ -4,6 +4,7 @@
 # ///
 """Run against a disposable Compose stack. Each run registers one player."""
 import argparse
+import os
 import secrets
 from shutil import which
 from uuid import uuid4
@@ -19,6 +20,8 @@ def check_player_journey(url):
     options = webdriver.ChromeOptions()
     options.add_argument("--headless=new")
     options.add_argument("--window-size=1440,1000")
+    if pin := os.getenv("TEST_WEB_SPKI"):
+        options.add_argument("--ignore-certificate-errors-spki-list=" + pin)
     username = "player-" + uuid4().hex[:12]
     password = secrets.token_urlsafe(24)
 
@@ -57,6 +60,10 @@ def check_player_journey(url):
         field(".dashboard__nickname")
         click(".quest-list__tab:last-child")
         assert field(".quest-item--done .quest-item__xp").text == expected_reward
+
+        if pin:
+            violations = [e for e in browser.get_log("browser") if "Content Security Policy" in e["message"]]
+            assert not violations, "CSP blocked application resources"
 
         click(".session-logout")
         field("#username").send_keys(username)

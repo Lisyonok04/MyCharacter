@@ -1,4 +1,5 @@
 import os
+import ssl
 from typing import Annotated
 
 import jwt
@@ -6,7 +7,12 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 issuer = os.environ["OIDC_ISSUER"]
-keys = jwt.PyJWKClient(os.environ["OIDC_JWKS_URL"], timeout=3)
+tls = None
+if directory := os.getenv("TLS_DIR"):
+    tls = ssl.create_default_context(cafile=f"{directory}/ca.crt")
+    tls.load_cert_chain(f"{directory}/cert.pem", f"{directory}/key.pem")
+
+keys = jwt.PyJWKClient(os.environ["OIDC_JWKS_URL"], timeout=3, ssl_context=tls)
 bearer = HTTPBearer(auto_error=False)
 
 

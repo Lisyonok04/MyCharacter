@@ -1,5 +1,6 @@
 package ru.mycharacter.service;
 
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
@@ -33,7 +34,13 @@ public class AnticheatClient {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Нет доступа к античиту");
             }
             var decision = client.post().uri("/api/v1/security/validate-action")
-                    .headers(headers -> headers.setBearerAuth(authorized.getAccessToken().getTokenValue()))
+                    .headers(headers -> {
+                        headers.setBearerAuth(authorized.getAccessToken().getTokenValue());
+                        String requestId = MDC.get("requestId");
+                        if (requestId != null) {
+                            headers.set("X-Request-ID", requestId);
+                        }
+                    })
                     .body(new Action(playerId, taskId, "COMPLETE_TASK"))
                     .retrieve().body(Decision.class);
             if (decision == null || !"ALLOW".equals(decision.decision())) {

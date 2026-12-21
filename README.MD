@@ -2,6 +2,17 @@
 
 Веб-приложение с геймификацией саморазвития: персонаж, характеристики, ветки развития, квесты, уровни и стрики.
 
+## Защищённый запуск с HTTPS и mTLS
+
+Для проверки безопасности запускай отдельный стенд с собственными томами. В Linux или WSL с Bash, OpenSSL 3+ и Docker Compose выполни из корня проекта
+
+```bash
+./security/bootstrap.sh
+docker compose -f compose.secure.yaml up --build -d --wait
+```
+
+Приложение доступно по https://localhost:3443, Keycloak по https://localhost:8443, Grafana по https://localhost:3444/d/mc-security. Перед входом настрой доверие к локальному сертификату в тестовом профиле браузера. [Инструкция по сертификатам, секретам, аудиту и проверке стенда](security/README.md).
+
 ## Стек технологий
 
 * **Backend:** Java 25 (BellSoft Liberica), Spring Boot 3.5, Spring Data JPA, OpenAPI Generator
@@ -23,7 +34,7 @@ https://www.docker.com/products/docker-desktop/
 
 ---
 
-## Быстрый запуск проекта (БД + Backend + Frontend + Античит)
+## Быстрый запуск по HTTP для локальной разработки
 
 1. Скопируй `.env.example` в `.env`. Заполни `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `BACKEND_CLIENT_SECRET`, `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` разными случайными значениями из менеджера паролей. Для нового экземпляра также задай пароль игровой БД в `DB_PASSWORD`. При обновлении существующей БД сохрани её действующий пароль.
 2. Запусти `docker compose up --build -d --wait`. Первый запуск импортирует realm `mycharacter`. Ту же сборку запускает конфигурация IntelliJ IDEA **MyCharacter Full Stack**.
