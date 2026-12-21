@@ -25,6 +25,7 @@ x-java: &java
 
 services:
   db:
+    extends: {file: compose.resources.yml, service: database}
     <<: *postgres
     networks: [game-db]
     secrets: [db_admin]
@@ -37,6 +38,7 @@ services:
       - ./.secure/db:/tls:ro
 
   migrate:
+    extends: {file: compose.resources.yml, service: migrate}
     <<: *java
     networks: [game-db]
     secrets: [db_admin]
@@ -50,6 +52,7 @@ services:
       db: {condition: service_healthy}
 
   roles:
+    extends: {file: compose.resources.yml, service: job}
     image: postgres:18
     networks: [game-db]
     secrets: [db_admin, db_app, db_worker, db_monitor]
@@ -68,6 +71,7 @@ services:
         exec psql -X -v ON_ERROR_STOP=1 -f /roles.sql -f /exporter.sql
 
   keycloak-db:
+    extends: {file: compose.resources.yml, service: database}
     <<: *postgres
     networks: [identity-db]
     secrets: [kc_admin_db]
@@ -80,6 +84,7 @@ services:
       - ./.secure/keycloak-db:/tls:ro
 
   keycloak-role:
+    extends: {file: compose.resources.yml, service: job}
     image: postgres:18
     networks: [identity-db]
     secrets: [kc_admin_db, keycloak_db]
@@ -96,6 +101,7 @@ services:
     command: ['export PGPASSWORD="$$(cat /run/secrets/kc_admin_db)"; exec psql -X -f /role.sql']
 
   keycloak:
+    extends: {file: compose.resources.yml, service: keycloak}
     image: quay.io/keycloak/keycloak:26.8.2
     restart: unless-stopped
     networks: [identity-db, identity, login]
@@ -133,6 +139,7 @@ services:
       start_period: 30s
 
   rabbitmq:
+    extends: {file: compose.resources.yml, service: rabbitmq}
     image: rabbitmq:4.2-alpine
     hostname: rabbitmq
     restart: unless-stopped
@@ -153,6 +160,7 @@ services:
       retries: 12
 
   backend: &gateway
+    extends: {file: compose.resources.yml, service: backend}
     <<: *java
     restart: unless-stopped
     networks: [game-db, identity, api, checks, api-metrics, commands]
@@ -181,6 +189,7 @@ services:
       retries: 20
 
   worker:
+    extends: {file: compose.resources.yml, service: worker}
     <<: *gateway
     networks: [game-db, identity, checks, commands]
     secrets:
@@ -203,6 +212,7 @@ services:
       MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
 
   postgres-exporter:
+    extends: {file: compose.resources.yml, service: exporter}
     image: prometheuscommunity/postgres-exporter:v0.21.1
     networks: [game-db, db-metrics]
     restart: unless-stopped
@@ -220,6 +230,7 @@ services:
       DATA_SOURCE_USER: mc_exporter
 
   anticheat:
+    extends: {file: compose.resources.yml, service: anticheat}
     build: ./anticheat
     restart: unless-stopped
     networks: [checks, identity, api-metrics]
@@ -243,6 +254,7 @@ services:
       retries: 5
 
   frontend:
+    extends: {file: compose.resources.yml, service: frontend}
     build:
       context: ./frontend
       args:
@@ -252,6 +264,7 @@ services:
     restart: unless-stopped
 
   reverse-proxy:
+    extends: {file: compose.resources.yml, service: reverse-proxy}
     build: ./reverse-proxy
     logging:
       driver: json-file
@@ -281,15 +294,23 @@ services:
       - "127.0.0.1:8443:8443"
 
   nginx-exporter:
+    extends: {file: compose.resources.yml, service: exporter}
     image: nginx/nginx-prometheus-exporter:1.5.1
     command: ["--nginx.scrape-uri=http://reverse-proxy:8081/status"]
     restart: unless-stopped
     networks: [status]
 
   prometheus:
+    extends: {file: compose.resources.yml, service: prometheus}
     image: prom/prometheus:v3.17.0
     networks: [api-metrics, db-metrics, monitoring, commands, status]
-    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--web.config.file=/web.yml"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --query.max-concurrency=4
+      - --query.max-samples=1000000
+      - --auto-gomemlimit.ratio=0.75
+      - --web.config.file=/web.yml
     restart: unless-stopped
     volumes:
       - ./security/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -305,6 +326,7 @@ services:
       retries: 5
 
   grafana:
+    extends: {file: compose.resources.yml, service: grafana}
     image: grafana/grafana:13.3
     networks: [dashboards, monitoring]
     restart: unless-stopped

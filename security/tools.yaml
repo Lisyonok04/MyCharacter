@@ -1,6 +1,7 @@
 # Used only by the launchers with "compose run --rm --no-deps".
 services:
   bootstrap:
+    extends: {file: compose.resources.yml, service: job}
     image: postgres:18
     network_mode: none
     entrypoint: [bash, /work/security/bootstrap.sh]
@@ -9,6 +10,7 @@ services:
       - ./.secure:/work/.secure
 
   demo-account:
+    extends: {file: compose.resources.yml, service: job}
     # Reuse the local Python image built by Compose for anticheat.
     image: ${COMPOSE_PROJECT_NAME}-anticheat:latest
     pull_policy: never
@@ -21,6 +23,7 @@ services:
       - ./.secure/demo:/demo
 
   demo-player:
+    extends: {file: compose.resources.yml, service: job}
     image: postgres:18
     networks: [game-db]
     secrets: [db_app]

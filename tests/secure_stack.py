@@ -18,6 +18,26 @@ def inside(service, *command, script=None):
     ).stdout.strip()
 
 
+def check_resource_limits():
+    compose = ["docker", "compose", "-f", "docker-compose.yml"]
+    services = set(subprocess.check_output([*compose, "config", "--services"], text=True).split())
+    services -= {"migrate", "roles", "keycloak-role"}
+    ids = subprocess.check_output([*compose, "ps", "-q", *sorted(services)], text=True).split()
+    assert len(ids) == len(services), "Missing running services"
+    containers = json.loads(subprocess.check_output(["docker", "inspect", *ids]))
+    memory = cpu = 0
+    for container in containers:
+        limits = container["HostConfig"]
+        assert limits["Memory"] > 0 and limits["NanoCpus"] > 0, container["Name"]
+        assert container["State"]["Running"] and not container["State"]["OOMKilled"], container["Name"]
+        memory += limits["Memory"]
+        cpu += limits["NanoCpus"]
+    # Leave at least 1.5 GiB for Linux, Docker and occasional helper processes.
+    assert memory <= 6656 * 1024**2, memory
+    assert cpu <= 4_000_000_000, cpu
+    print(f"{len(ids)} services: {memory // 1024**2} MiB, {cpu / 1e9:g} vCPU")
+
+
 def check_gateway():
     with urlopen("https://localhost:3443/", context=context, timeout=5) as response:
         policy = response.headers["Content-Security-Policy"]
@@ -151,6 +171,6 @@ def check_metrics():
 
 
 if __name__ == "__main__":
-    for check in (check_gateway, check_service_token, check_mutual_tls, check_database, check_metrics):
+    for check in (check_resource_limits, check_gateway, check_service_token, check_mutual_tls, check_database, check_metrics):
         check()
         print(check.__name__, "OK")

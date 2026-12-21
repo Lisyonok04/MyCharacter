@@ -24,4 +24,4 @@ USER spring
 
 EXPOSE 8080
 
-CMD java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dspring.profiles.active=${SPRING_PROFILES_ACTIVE:-default} -jar app.jar
+CMD ["java", "-jar", "app.jar"]

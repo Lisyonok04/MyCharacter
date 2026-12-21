@@ -1,0 +1,104 @@
+# Shared by the HTTPS and HTTP/production stacks via Compose extends.
+# One stack per 4 vCPU / 8 GiB host. Jobs and optional tools are separate.
+x-runtime: &runtime
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  database:
+    <<: *runtime
+    mem_limit: 512m
+    cpus: 0.30
+    command:
+      - postgres
+      - -c
+      - shared_buffers=96MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - autovacuum_work_mem=16MB
+      - -c
+      - max_connections=40
+      - -c
+      - max_parallel_workers_per_gather=0
+
+  keycloak:
+    <<: *runtime
+    mem_limit: 1536m
+    cpus: 0.90
+    environment:
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx768m
+      KC_DB_POOL_INITIAL_SIZE: "2"
+      KC_DB_POOL_MIN_SIZE: "2"
+      KC_DB_POOL_MAX_SIZE: "12"
+      KC_HTTP_POOL_MAX_THREADS: "32"
+
+  backend: &spring
+    <<: *runtime
+    mem_limit: 896m
+    cpus: 0.70
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx448m -XX:+ExitOnOutOfMemoryError
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
+      SERVER_TOMCAT_THREADS_MAX: "40"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "4"
+
+  worker:
+    <<: *spring
+    cpus: 0.60
+
+  rabbitmq:
+    <<: *runtime
+    mem_limit: 512m
+    cpus: 0.35
+    environment:
+      ERL_FLAGS: "+S 2:2"
+
+  anticheat:
+    <<: *runtime
+    mem_limit: 192m
+    cpus: 0.15
+
+  frontend:
+    <<: *runtime
+    mem_limit: 64m
+    cpus: 0.05
+
+  reverse-proxy:
+    mem_limit: 96m
+    cpus: 0.15
+
+  exporter:
+    <<: *runtime
+    mem_limit: 64m
+    cpus: 0.05
+    environment:
+      GOMEMLIMIT: 44MiB
+
+  prometheus:
+    <<: *runtime
+    mem_limit: 384m
+    cpus: 0.20
+
+  grafana:
+    <<: *runtime
+    mem_limit: 640m
+    cpus: 0.20
+    environment:
+      GOMEMLIMIT: 448MiB
+
+  migrate:
+    <<: *runtime
+    mem_limit: 512m
+    cpus: 0.75
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:+ExitOnOutOfMemoryError
+
+  job:
+    <<: *runtime
+    mem_limit: 128m
+    cpus: 0.25

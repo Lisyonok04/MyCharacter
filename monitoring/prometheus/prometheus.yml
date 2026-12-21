@@ -2,6 +2,12 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+storage:
+  tsdb:
+    retention:
+      time: 7d
+      size: 2GB
+
 scrape_configs:
   # Метрики самого Prometheus (самоскрейп, стандартная практика)
   - job_name: "prometheus"

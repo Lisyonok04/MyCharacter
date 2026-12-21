@@ -1,5 +1,6 @@
 services:
   db:
+    extends: {file: compose.resources.yml, service: database}
     networks: [database]
     image: postgres:18
     restart: always
@@ -17,6 +18,7 @@ services:
       start_period: 10s
 
   keycloak-db:
+    extends: {file: compose.resources.yml, service: database}
     networks: [keycloak-db]
     restart: unless-stopped
     image: postgres:18
@@ -33,6 +35,7 @@ services:
       retries: 20
 
   keycloak:
+    extends: {file: compose.resources.yml, service: keycloak}
     networks:
       auth-edge:
         ipv4_address: ${PROXY_NETWORK_PREFIX:-10.213.91}.5
@@ -71,6 +74,7 @@ services:
       start_period: 30s
 
   rabbitmq:
+    extends: {file: compose.resources.yml, service: rabbitmq}
     image: rabbitmq:4.2-alpine
     hostname: rabbitmq
     restart: unless-stopped
@@ -91,6 +95,7 @@ services:
       retries: 12
 
   backend: &app
+    extends: {file: compose.resources.yml, service: backend}
     networks: [api, database, auth, game, commands]
     build:
       context: ./backend
@@ -123,6 +128,7 @@ services:
       start_period: 20s
 
   worker:
+    extends: {file: compose.resources.yml, service: worker}
     <<: *app
     networks: [database, auth, game, commands]
     depends_on:
@@ -139,6 +145,7 @@ services:
       SPRING_LIQUIBASE_ENABLED: "false"
 
   anticheat:
+    extends: {file: compose.resources.yml, service: anticheat}
     networks: [game, auth]
     build:
       context: ./anticheat
@@ -158,6 +165,7 @@ services:
       start_period: 10s
 
   frontend:
+    extends: {file: compose.resources.yml, service: frontend}
     networks: [frontend]
     build:
       context: ./frontend
@@ -168,6 +176,7 @@ services:
     restart: unless-stopped
 
   exporter-init:
+    extends: {file: compose.resources.yml, service: job}
     networks: [database]
     image: postgres:18
     depends_on:
@@ -184,6 +193,7 @@ services:
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/create-exporter.sql"]
 
   postgres-exporter:
+    extends: {file: compose.resources.yml, service: exporter}
     networks: [database, monitoring]
     image: prometheuscommunity/postgres-exporter:v0.21.1
     restart: unless-stopped
@@ -202,8 +212,15 @@ services:
       start_period: 10s
 
   prometheus:
+    extends: {file: compose.resources.yml, service: prometheus}
     networks: [monitoring, commands]
     image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --query.max-concurrency=4
+      - --query.max-samples=1000000
+      - --auto-gomemlimit.ratio=0.75
     restart: unless-stopped
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -216,6 +233,7 @@ services:
       start_period: 10s
 
   grafana:
+    extends: {file: compose.resources.yml, service: grafana}
     networks: [monitoring]
     image: grafana/grafana:13.3
     restart: unless-stopped
@@ -239,6 +257,7 @@ services:
       start_period: 20s
 
   reverse-proxy:
+    extends: {file: compose.resources.yml, service: reverse-proxy}
     build: ./reverse-proxy
     logging:
       driver: json-file
@@ -268,6 +287,7 @@ services:
       retries: 5
 
   nginx-exporter:
+    extends: {file: compose.resources.yml, service: exporter}
     image: nginx/nginx-prometheus-exporter:1.5.1
     command: ["--nginx.scrape-uri=http://reverse-proxy:8081/status"]
     restart: unless-stopped

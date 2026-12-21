@@ -33,6 +33,8 @@ services:
       - acme:/var/www/acme:ro
 
   certbot:
+    mem_limit: 160m
+    cpus: 0.25
     image: certbot/certbot@sha256:413b8d8eecba42541b89c2e0fa9bcc858ac110447371a7f4fd79b789283344dc # 5.12.1
     restart: unless-stopped
     entrypoint: ["sh", "/certbot.sh"]
