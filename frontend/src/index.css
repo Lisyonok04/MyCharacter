@@ -11,3 +11,8 @@ body {
   top: 0.75rem;
   cursor: pointer;
 }
+.session-logout a {
+  color: #ddd6fe;
+  margin-right: .75rem;
+  font-size: .9rem;
+}

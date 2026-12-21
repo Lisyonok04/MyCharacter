@@ -6,8 +6,10 @@ export const session = new Keycloak({
   clientId: 'mycharacter-web',
 });
 
+export const canAdminister = () => session.tokenParsed?.game_roles?.includes('game-admin');
 const redirectUri = window.location.origin + '/';
 export const initializeSession = () => session.init({
-  onLoad: 'login-required', pkceMethod: 'S256', redirectUri, checkLoginIframe: false,
+  onLoad: 'login-required', pkceMethod: 'S256',
+  redirectUri: location.pathname === '/admin' ? location.origin + '/admin' : redirectUri, checkLoginIframe: false,
 });
 export const logout = () => session.logout({ redirectUri });

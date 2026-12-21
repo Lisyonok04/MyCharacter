@@ -2,6 +2,7 @@ package ru.mycharacter.security;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class CurrentPlayer {
     private final PlayerRepository players;
+    private final JdbcTemplate db;
     private final PlayerStatsInitializer stats;
 
     private Jwt identity() {
@@ -28,7 +30,14 @@ public class CurrentPlayer {
     }
 
     private Optional<PlayerEntity> find(Jwt jwt) {
-        return players.findByOidcIssuerAndOidcSubject(jwt.getClaimAsString("iss"), jwt.getSubject());
+        return players.findByOidcIssuerAndOidcSubject(jwt.getClaimAsString("iss"), jwt.getSubject())
+                .map(player -> {
+                    if (db.queryForObject("select exists(select 1 from mc.active_sanctions where player_id=? and type <> 'SHADOW')",
+                            Boolean.class, player.getId())) {
+                        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Игровой профиль заблокирован");
+                    }
+                    return player;
+                });
     }
 
     public Long requireId(Long requested) {

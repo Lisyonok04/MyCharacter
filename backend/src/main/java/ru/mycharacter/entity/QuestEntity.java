@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("archived = false")
 @Table(name = "quests", schema = "mc")
 @Getter
 @Setter
@@ -31,4 +32,7 @@ public class QuestEntity {
 
     @Column(name = "base_xp", nullable = false)
     private Integer baseXp;
+
+    @Column(name = "is_daily")
+    private boolean daily = true;
 }

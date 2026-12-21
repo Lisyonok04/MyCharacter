@@ -52,6 +52,7 @@ public class CharacterService {
 
         List<BranchProgressDto> branches = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId)
                 .stream()
+                .filter(pb -> pb.getBranch().getIsActive())
                 .map(pb -> {
                     BranchProgressDto dto = new BranchProgressDto();
                     dto.setBranchId(pb.getBranch().getId());

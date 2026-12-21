@@ -1,0 +1,8 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+button, select { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .6; }
+main, [role=dialog] { overflow-wrap: anywhere; }
+input, select, textarea { min-width: 0; }
+[aria-busy=true] button { pointer-events: none; }

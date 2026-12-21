@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TaskService {
 
+    private final AnticheatPolicy policy;
     private final AnticheatClient anticheat;
     private final PlayerRepository playerRepository;
     private final PlayerBranchRepository playerBranchRepository;
@@ -65,7 +66,9 @@ public class TaskService {
         }
 
         LocalDate today = LocalDate.now();
+        var completed = questCompletionRepository.completedIds(playerId);
         List<TaskDto> tasks = quests.stream()
+                .filter(q -> available(q, completed))
                 .map(quest -> new TaskDto(
                         quest.getId(),
                         quest.getBranch().getId(),
@@ -86,7 +89,18 @@ public class TaskService {
         return new TaskListResponse(tasks);
     }
 
-    @Transactional
+    static boolean available(QuestEntity quest, Set<Long> completed) {
+        return quest.getBranch().getIsActive()
+                && (quest.getParentQuestId() == null || completed.contains(quest.getParentQuestId()))
+                && (quest.isDaily() || !completed.contains(quest.getId()));
+    }
+
+    // Only the blocked attempt has been recorded at this point, before any progress changes.
+    private static class BlockedAction extends ResponseStatusException {
+        BlockedAction(String message) { super(HttpStatus.TOO_MANY_REQUESTS, message); }
+    }
+
+    @Transactional(noRollbackFor = BlockedAction.class)
     public CompleteTaskResponse completeTask(Long taskId, Long playerId) {
         PlayerEntity player = playerRepository.lockById(playerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found"));
@@ -106,7 +120,16 @@ public class TaskService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Задание уже выполнено сегодня");
         }
 
-        anticheat.validate(playerId, taskId);
+        if (!available(quest, questCompletionRepository.completedIds(playerId))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Задание недоступно");
+        }
+        try {
+            anticheat.validate(playerId, taskId);
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().value() != 429) throw e;
+            policy.recordBlock(playerId, quest);
+            throw new BlockedAction(e.getReason());
+        }
 
         List<QuestStatEntity> questStats = questStatRepository.findByQuestId(taskId);
         int xpAwarded = rewardXp(quest, questStats);
@@ -171,6 +194,7 @@ public class TaskService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Задание уже выполнено сегодня");
         }
 
+        policy.checkReward(quest, completion, statChanges);
         return new CompleteTaskResponse(
                 quest.getId(),
                 quest.getTitle(),

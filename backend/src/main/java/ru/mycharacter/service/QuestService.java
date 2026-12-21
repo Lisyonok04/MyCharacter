@@ -62,7 +62,9 @@ public class QuestService {
                 .findByQuestIdIn(quests.stream().map(QuestEntity::getId).toList())
                 .stream().collect(Collectors.groupingBy(QuestStatEntity::getQuestId));
 
+        var completed = questCompletionRepository.completedIds(playerId);
         return quests.stream()
+                .filter(q -> TaskService.available(q, completed))
                 .map(quest -> {
                     var stats = statsByQuest.getOrDefault(quest.getId(), List.of());
                     String branchCode = quest.getBranch().getCode();

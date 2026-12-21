@@ -15,16 +15,26 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public class AnticheatClient {
     private final RestClient client;
+    private final AnticheatPolicy policy;
     private final OAuth2AuthorizedClientManager tokens;
 
-    public AnticheatClient(OAuth2AuthorizedClientManager tokens, RestClient.Builder builder,
+    public AnticheatClient(AnticheatPolicy policy, OAuth2AuthorizedClientManager tokens, RestClient.Builder builder,
                            @Value("${anticheat.url}") String url) {
         this.tokens = tokens;
+        this.policy = policy;
         client = builder.baseUrl(url).build();
     }
 
-    private record Action(Long playerId, Long actionId, String actionType) {}
+    private record Action(Long playerId, Long actionId, String actionType, int minIntervalMs) {}
     private record Decision(String decision) {}
+
+    public boolean healthy() {
+        try {
+            return client.get().uri("/healthz").retrieve().toBodilessEntity().getStatusCode().is2xxSuccessful();
+        } catch (RestClientException unavailable) {
+            return false;
+        }
+    }
 
     public void validate(Long playerId, Long taskId) {
         try {
@@ -41,7 +51,7 @@ public class AnticheatClient {
                             headers.set("X-Request-ID", requestId);
                         }
                     })
-                    .body(new Action(playerId, taskId, "COMPLETE_TASK"))
+                    .body(new Action(playerId, taskId, "COMPLETE_TASK", policy.settings().minClickIntervalMs()))
                     .retrieve().body(Decision.class);
             if (decision == null || !"ALLOW".equals(decision.decision())) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Античит не подтвердил действие");

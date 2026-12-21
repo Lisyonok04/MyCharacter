@@ -82,7 +82,7 @@ def check_player_journey(url, demo=False):
             violations = [e for e in browser.get_log("browser") if "Content Security Policy" in e["message"]]
             assert not violations, "CSP blocked application resources"
 
-        click(".session-logout")
+        click(".session-logout button")
         field("#username").send_keys(email)
         field("#password").send_keys(password)
         click('[type="submit"]')

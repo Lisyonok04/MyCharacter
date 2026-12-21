@@ -33,6 +33,9 @@ public class PlayerEntity {
     @Column(name = "current_streak", nullable = false)
     private Integer currentStreak;
 
+    @Column(name = "excluded_from_leaderboard")
+    private boolean excludedFromLeaderboard;
+
     @Column(name = "last_active_date")
     private LocalDate lastActiveDate;
 

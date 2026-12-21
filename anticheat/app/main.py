@@ -77,6 +77,7 @@ class ValidateActionRequest(BaseModel):
     )
     actionId: int | None = Field(None, description="ID объекта действия (квест), для логов")
     clientTs: int | None = Field(None, description="Момент действия на клиенте, мс")
+    minIntervalMs: int | None = Field(None, ge=1)
 
 
 class DecisionResponse(BaseModel):
@@ -98,7 +99,7 @@ def healthz() -> dict[str, str]:
     summary="Проверить частоту действия игрока",
 )
 def validate_action(payload: ValidateActionRequest) -> JSONResponse:
-    decision = rate_limiter.check(payload.playerId, payload.actionType)
+    decision = rate_limiter.check(payload.playerId, payload.actionType, payload.minIntervalMs)
 
     body = DecisionResponse(
         decision="ALLOW" if decision.allowed else "BLOCK",

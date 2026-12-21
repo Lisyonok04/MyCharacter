@@ -30,7 +30,8 @@ class RateLimiter:
         self._lock = threading.Lock()
         self._last_cleanup_ms = 0.0
 
-    def check(self, player_id: int, action_type: str) -> Decision:
+    def check(self, player_id: int, action_type: str, min_interval_ms: int | None = None) -> Decision:
+        interval = min_interval_ms if min_interval_ms is not None else self._min_interval_ms
         key = f"{player_id}:{action_type}"
         now_ms = self._clock() * 1000
 
@@ -40,10 +41,10 @@ class RateLimiter:
 
             if history:
                 elapsed_ms = now_ms - history[-1]
-                if elapsed_ms < self._min_interval_ms:
+                if elapsed_ms < interval:
                     return Decision(
                         allowed=False,
-                        retry_after_ms=int(self._min_interval_ms - elapsed_ms),
+                        retry_after_ms=int(interval - elapsed_ms),
                         reason="RATE_LIMIT",
                         message="Слишком часто: делайте паузу между действиями",
                     )
