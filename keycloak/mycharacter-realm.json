@@ -95,7 +95,9 @@
       "standardFlowEnabled": true,
       "redirectUris": [
         "${WEB_ORIGIN}/",
-        "http://localhost:5173/"
+        "${WEB_ORIGIN}/admin",
+        "http://localhost:5173/",
+        "http://localhost:5173/admin"
       ],
       "webOrigins": [
         "${WEB_ORIGIN}",
@@ -150,6 +152,10 @@
   "roles": {
     "realm": [
       {
+        "name": "game-admin",
+        "description": "Manage game content and moderate players"
+      },
+      {
         "name": "demo-admin",
         "description": "Reset progress on a demo instance"
       }
@@ -159,6 +165,7 @@
     {
       "client": "mycharacter-web",
       "roles": [
+        "game-admin",
         "demo-admin"
       ]
     }

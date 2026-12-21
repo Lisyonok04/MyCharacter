@@ -44,6 +44,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/admin/**").access(allOf(
+                                hasAuthority("SCOPE_character.play"), hasRole("game-admin")))
                         .requestMatchers("/api/v1/dev/**").access(allOf(
                                 hasAuthority("SCOPE_character.play"), hasRole("demo-admin")))
                         .requestMatchers("/api/**").hasAuthority("SCOPE_character.play")

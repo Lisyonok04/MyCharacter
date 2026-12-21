@@ -78,6 +78,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       DB_HOST: db
       ANTICHEAT_URL: http://anticheat:8000
+      ANTI_CHEAT_MIN_INTERVAL_MS: ${ANTI_CHEAT_MIN_INTERVAL_MS:-3000}
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-mycharacter}
       DB_USERNAME: ${DB_USERNAME:-postgres}
