@@ -29,6 +29,17 @@ class CharacterControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
+    void openingLegacyProfilePreservesNameAndProgressWithoutCharacterClaim() throws Exception {
+        mockMvc.perform(post("/api/v1/character/me").with(PlayerTokens.forSubject("owner")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.nickname").value("HelpMe"))
+                .andExpect(jsonPath("$.characterName").value("Авантюрист"))
+                .andExpect(jsonPath("$.totalXp").value(300))
+                .andExpect(jsonPath("$.selectedBranches.length()").value(3));
+    }
+
+    @Test
     void shouldReturnSeededCharacterProfile() throws Exception {
         mockMvc.perform(get("/api/v1/character/1").with(PlayerTokens.forSubject("owner")))
                 .andExpect(status().isOk())

@@ -83,7 +83,8 @@ def prepare_account():
                       username="admin", password=secret("keycloak_admin"))
         login = "demo-" + secrets.token_hex(6)
         value = secrets.token_urlsafe(18)
-        payload = {"username": login, "email": login + "@example.test", "enabled": True,
+        login += "@example.test"
+        payload = {"username": login, "email": login, "attributes": {"characterName": ["Путник"]}, "enabled": True,
                    "credentials": [{"type": "password", "value": value, "temporary": False}]}
         request = Request(KEYCLOAK + "/admin/realms/mycharacter/users", data=json.dumps(payload).encode(),
                           headers={"Authorization": "Bearer " + admin, "Content-Type": "application/json"})

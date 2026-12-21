@@ -5,7 +5,7 @@
     --mc-muted: #c4b5fd;
     --mc-focus: #a855f7;
     color-scheme: dark;
-    background: #0e0d12;
+    background: radial-gradient(ellipse at 50% 20%, #251b3b, #0e0d12 65%);
     color: var(--mc-text);
     font-family: system-ui, sans-serif;
 }
@@ -27,13 +27,26 @@
 #kc-header { margin: 0; }
 
 #kc-header-wrapper {
-    font: 800 1rem/1.5 system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    color: var(--mc-text);
+    text-transform: none;
+    font: 800 1.35rem/1.5 system-ui, sans-serif;
     letter-spacing: .12em;
+}
+
+#kc-header-wrapper::before {
+    content: "";
+    width: 2.5rem;
+    height: 2.75rem;
+    background: url("../img/crest.svg") center / contain no-repeat;
 }
 
 .pf-v5-c-login__main {
     background: var(--mc-surface);
-    border: 1px solid #393244;
+    border: 1px solid #4a3b63;
     border-radius: 1rem;
     box-shadow: 0 20px 60px rgb(0 0 0 / 45%);
     padding: clamp(1.25rem, 5vw, 2rem);
@@ -52,7 +65,7 @@
 
 #kc-page-title {
     color: #d8b4fe;
-    font: 800 1.4rem/1.25 system-ui, sans-serif;
+    font: 800 1.25rem/1.25 system-ui, sans-serif;
     letter-spacing: .06em;
     text-transform: uppercase;
 }
@@ -97,4 +110,14 @@
 #login-select-toggle {
     background: var(--mc-input);
     border-radius: inherit;
+}
+
+@media (max-width: 28rem) {
+    .pf-v5-c-login__main-header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem;
+        align-items: center;
+        justify-content: space-between;
+    }
 }

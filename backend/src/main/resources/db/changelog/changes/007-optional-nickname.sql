@@ -1,0 +1,1 @@
+ALTER TABLE mc.players ALTER COLUMN nickname DROP NOT NULL;

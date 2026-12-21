@@ -41,20 +41,20 @@ public class CurrentPlayer {
     }
 
     @Transactional
-    public Long create(String nickname, String characterName) {
+    public Long getOrCreateId() {
         Jwt jwt = identity();
         return find(jwt).map(PlayerEntity::getId).orElseGet(() -> {
-            PlayerEntity player = new PlayerEntity();
-            player.setOidcIssuer(jwt.getClaimAsString("iss"));
-            player.setOidcSubject(jwt.getSubject());
-            player.setNickname(nickname.strip());
-            player.setCharacterName(characterName.strip());
-            player.setLevel(1);
-            player.setTotalXp(0);
-            player.setCurrentStreak(0);
-            players.saveAndFlush(player);
-            stats.ensureBaseStats(player.getId());
-            return player.getId();
+            String name = jwt.getClaimAsString("character_name");
+            if (name == null || name.isBlank() || name.length() > 64) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректное имя персонажа в профиле");
+            }
+            // При одновременном входе из двух вкладок характеристики создаёт только первая.
+            int inserted = players.insertIfAbsent(jwt.getClaimAsString("iss"), jwt.getSubject(), name.strip());
+            Long id = find(jwt).orElseThrow().getId();
+            if (inserted == 1) {
+                stats.ensureBaseStats(id);
+            }
+            return id;
         });
     }
 }

@@ -5,6 +5,9 @@
   border-bottom: 2px solid #8b5cf6; padding-bottom: 18px;
 }
 
+.onboarding__intro { text-align: center; overflow-wrap: anywhere; }
+.onboarding__intro p { margin: 0 0 8px; color: #d8b4fe; font-size: 18px; }
+
 .onboarding__castle {
   font-size: 40px;
   filter: grayscale(1) sepia(1) saturate(5) hue-rotate(235deg) brightness(1.05);

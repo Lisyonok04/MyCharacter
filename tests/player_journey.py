@@ -23,7 +23,8 @@ def check_player_journey(url, demo=False):
     options.add_argument("--window-size=1440,1000")
     if pin := os.getenv("TEST_WEB_SPKI"):
         options.add_argument("--ignore-certificate-errors-spki-list=" + pin)
-    username = "player-" + uuid4().hex[:12]
+    email = f"player-{uuid4().hex[:12]}@example.test"
+    character_name = "Рагнар"
     password = secrets.token_urlsafe(24)
 
     chromium = which("chromium")
@@ -47,23 +48,25 @@ def check_player_journey(url, demo=False):
             login.send_keys((account / "username").read_text())
             field("#password").send_keys((account / "password").read_text())
             click('[type="submit"]')
-            nickname = "demo-" + (account / "subject").read_text()[:8]
+            nickname = "путник"
             assert nickname in field(".dashboard__nickname").text.lower()
             field(".quest-list__tab")
             return
 
         click("#kc-registration a")
-        field('[name="email"]')
-        assert not browser.find_elements(By.CSS_SELECTOR, '[name="firstName"], [name="lastName"]')
+        field('[name="characterName"]')
+        assert not browser.find_elements(
+            By.CSS_SELECTOR, '[name="firstName"], [name="lastName"], [name="username"], [name="nickname"]'
+        )
         for name, value in {
-            "email": username + "@example.test",
-            "username": username, "password": password, "password-confirm": password,
+            "email": email, "characterName": character_name,
+            "password": password, "password-confirm": password,
         }.items():
             field(f'[name="{name}"]').send_keys(value)
         click('[type="submit"]')
-        field('[name="nickname"]').send_keys(username)
-        field('[name="characterName"]').send_keys("Путник")
-        click(".auth__submit")
+        assert character_name in field(".onboarding__intro").text
+        browser.refresh()
+        assert character_name in field(".onboarding__intro").text
         click(".category-card")
         click(".onboarding__submit")
         expected_reward = field(".quest-item__xp").text
@@ -80,10 +83,10 @@ def check_player_journey(url, demo=False):
             assert not violations, "CSP blocked application resources"
 
         click(".session-logout")
-        field("#username").send_keys(username)
+        field("#username").send_keys(email)
         field("#password").send_keys(password)
         click('[type="submit"]')
-        assert username in field(".dashboard__nickname").text.lower()
+        assert field(".dashboard__nickname").text.casefold() == character_name.casefold()
 
 
 if __name__ == "__main__":

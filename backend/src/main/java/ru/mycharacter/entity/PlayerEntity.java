@@ -15,7 +15,7 @@ public class PlayerEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "nickname", updatable = false, nullable = false, unique = true, length = 64)
+    @Column(name = "nickname", updatable = false, unique = true, length = 64)
     private String nickname;
 
     @Column(name = "email", updatable = false, unique = true, length = 128)

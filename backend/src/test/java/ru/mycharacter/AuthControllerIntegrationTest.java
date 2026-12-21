@@ -32,14 +32,23 @@ class AuthControllerIntegrationTest {
         var user = PlayerTokens.forSubject("first");
         mvc.perform(get("/api/v1/character/me").with(user))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("PLAYER_NOT_CREATED"));
-        String profile = """
-                {"nickname":"test-player","characterName":"Путник"}
-                """;
-        for (int attempt = 0; attempt < 2; attempt++) {
-            mvc.perform(post("/api/v1/character/me").with(user)
-                            .contentType(MediaType.APPLICATION_JSON).content(profile))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.stats.length()").value(3));
-        }
+        var registration = jwt().jwt(token -> token.issuer("https://test.local/realm")
+                        .subject("first").claim("character_name", "Рагнар"))
+                .authorities(new SimpleGrantedAuthority("SCOPE_character.play"));
+        mvc.perform(post("/api/v1/character/me").with(registration))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.characterName").value("Рагнар"))
+                .andExpect(jsonPath("$.stats.length()").value(3))
+                .andExpect(jsonPath("$.selectedBranches").isEmpty());
+        mvc.perform(post("/api/v1/character/me").with(user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.characterName").value("Рагнар"))
+                .andExpect(jsonPath("$.stats.length()").value(3));
+        mvc.perform(post("/api/v1/character/me").with(PlayerTokens.forSubject("second"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nickname":"test-player","characterName":"Подмена"}
+                                """))
+                .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/character/me").with(PlayerTokens.forSubject("second")))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/character/1").with(user)).andExpect(status().isForbidden());
