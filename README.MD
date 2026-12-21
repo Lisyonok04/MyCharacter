@@ -4,8 +4,9 @@
 
 ## Стек технологий
 
+* **Reverse proxy:** отдельный Nginx для React, API и Keycloak. [Схема, HTTPS, перенос realm и журналы](reverse-proxy/README.md)
 * **Backend:** Java 25 (BellSoft Liberica), Spring Boot 3.5, Spring Data JPA, OpenAPI Generator
-* **Frontend:** React 19 + Vite 8, в контейнере собирается и раздаётся nginx (он же проксирует API)
+* **Frontend:** React 19 + Vite 8, статику отдаёт внутренний Nginx
 * **Античит:** Python 3.12, FastAPI + Uvicorn (проверка частоты действий игрока)
 * **База данных:** PostgreSQL 18, Liquibase (автоматические миграции схемы `mc` и демо-данных)
 * **Инфраструктура:** Docker Compose, Keycloak, Adminer, postgres-exporter, Prometheus, Grafana
@@ -14,7 +15,7 @@
 
 ## Требования и установка Docker
 
-Для запуска проекта локально нужен только **Docker Desktop**:
+Для запуска проекта локально нужен **Docker Desktop** с поддержкой Compose `include` (Compose 2.20.0 или новее):
 https://www.docker.com/products/docker-desktop/
 
 Установщик сам включает WSL 2 и ставит все нужные компоненты (отдельно WSL ставить не нужно).
@@ -36,7 +37,7 @@ https://www.docker.com/products/docker-desktop/
 | Swagger UI | http://localhost:8080/swagger-ui/index.html |
 | Состояние backend | http://localhost:8080/actuator/health |
 
-При смене порта фронтенда обнови `FRONTEND_PORT` и `WEB_ORIGIN`, при смене порта Keycloak обнови `KEYCLOAK_PORT` и `KEYCLOAK_PUBLIC_URL`. Origin и публичный URL задаются без завершающего слеша. Для Vite разрешён также http://localhost:5173. Из каталога `frontend` выполни `npm ci` и `npm run dev`. По умолчанию Vite проксирует `/api` в backend на порту 8080.
+Оба браузерных адреса обслуживает `reverse-proxy`. Swagger, Actuator и демо-сброс доступны в dev только через прямой порт backend с учётом настроек Spring. При смене порта фронтенда обнови `FRONTEND_PORT` и `WEB_ORIGIN`, при смене порта Keycloak обнови `KEYCLOAK_PORT` и `KEYCLOAK_PUBLIC_URL`. Origin и публичный URL задаются без завершающего слеша. После смены адресов пересобери frontend и [обнови существующий realm](reverse-proxy/README.md#перенос). Для Vite разрешён также http://localhost:5173. Из каталога `frontend` выполни `npm ci` и `npm run dev`. По умолчанию Vite проксирует `/api` в backend на порту 8080.
 
 ### Вход и доступ к API
 
@@ -76,7 +77,7 @@ RETURNING id;
 
 Keycloak хранит пользователей, настройки и ключи подписи в отдельной БД и томе `keycloak-db`. Для восстановления всего приложения нужны резервные копии обеих БД. Файл `keycloak/mycharacter-realm.json` задаёт начальную конфигурацию. При повторном запуске Keycloak пропускает существующий realm. Меняй redirect URI, роли и секрет служебного клиента в действующем realm через Admin Console или Admin API. При ротации секрета обнови также `BACKEND_CLIENT_SECRET` у backend. [Документация по импорту realm](https://www.keycloak.org/server/importExport)
 
-Compose использует один экземпляр Keycloak с локальным кэшем (`KC_CACHE=local`). При переходе на несколько экземпляров настрой кластерный кэш. Стенд рассчитан на локальный HTTP и loopback-порты. Для внешнего развёртывания настрой HTTPS и постоянный публичный issuer до регистрации игроков. Для писем подтверждения и восстановления пароля подключи SMTP, затем включи соответствующие действия в realm. Для административных аккаунтов настрой обязательный второй фактор.
+Compose использует один экземпляр Keycloak с локальным кэшем (`KC_CACHE=local`). При переходе на несколько экземпляров настрой кластерный кэш. Обычный запуск использует HTTP и loopback-порты. Для внешнего развёртывания используй [production с HTTPS](reverse-proxy/README.md#production) и зафиксируй публичный issuer до регистрации игроков. Для писем подтверждения и восстановления пароля подключи SMTP, затем включи соответствующие действия в realm. Для административных аккаунтов настрой обязательный второй фактор.
 
 ### Проверки
 
@@ -86,6 +87,7 @@ Compose использует один экземпляр Keycloak с локал�
 
 ```bash
 uv run tests/player_journey.py http://localhost:3000
+python3 tests/reverse_proxy.py --check-limits
 ```
 
 ## Параметры подключения к БД (PostgreSQL 18)
@@ -109,12 +111,13 @@ docker compose --profile tools up -d
 
 ---
 
-## Мониторинг игровой БД
+## Мониторинг игровой БД и Nginx
 
 Мониторинг запускается вместе с приложением. Если у тебя уже есть `.env`, добавь два разных пароля в `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` перед запуском. Остальные настройки имеют значения по умолчанию.
 
 | Сервис | Адрес | Переменная порта |
 | --- | --- | --- |
+| Grafana, дашборд Nginx | http://localhost:3001/d/nginx-overview | `GRAFANA_PORT` |
 | Grafana, дашборд PostgreSQL | http://localhost:3001/d/postgresql-overview | `GRAFANA_PORT` |
 | Prometheus | http://localhost:9090/targets | `PROMETHEUS_PORT` |
 | postgres-exporter | http://localhost:9187/metrics | `POSTGRES_EXPORTER_PORT` |
@@ -123,7 +126,7 @@ docker compose --profile tools up -d
 
 При запуске контейнер `exporter-init` подключается к игровой базе с правами `DB_USERNAME`, создаёт выделенную роль `mc_exporter` с правами `pg_monitor` и задаёт ей пароль из `POSTGRES_EXPORTER_PASSWORD`. Для этого нужны права на создание ролей и выдачу `pg_monitor` (они есть у начального пользователя образа PostgreSQL). Завершение `exporter-init` с кодом 0 штатное. Повторный запуск обновляет пароль сборщика, включая стенды с существующим томом БД. Метрики базы Keycloak не собираются.
 
-Prometheus опрашивает сборщик каждые 15 секунд. Через минуту после старта можно проверить все панели командой `python3 tests/monitoring.py`. Скрипт запросит пароль Grafana. При нестандартных настройках передай `DB_NAME`, `GRAFANA_PORT` и `GRAFANA_ADMIN_USER` через переменные окружения. Конфигурация и дашборд находятся в `monitoring/`.
+Prometheus опрашивает оба сборщика каждые 15 секунд. Через минуту после старта можно проверить все панели командой `python3 tests/monitoring.py`. Скрипт запросит пароль Grafana. При нестандартных настройках передай `DB_NAME`, `GRAFANA_PORT` и `GRAFANA_ADMIN_USER` через переменные окружения. Конфигурация и дашборды находятся в `monitoring/`.
 
 ## Управление контейнерами и сброс БД
 
@@ -138,6 +141,7 @@ docker compose logs -f backend
 docker compose logs -f db
 docker compose logs -f anticheat
 docker compose logs -f frontend
+docker compose logs -f reverse-proxy
 ```
 
 Остановка контейнеров (данные в БД сохраняются):

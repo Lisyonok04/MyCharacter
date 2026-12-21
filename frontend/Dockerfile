@@ -10,7 +10,7 @@ COPY index.html vite.config.js ./
 COPY public ./public
 COPY src ./src
 
-# В контейнере фронт ходит в тот же origin, а проксирует nginx
+# В контейнере фронт ходит в тот же origin, через отдельный reverse-proxy
 ARG VITE_API_BASE_URL=/api/v1
 ARG VITE_KEYCLOAK_URL=http://localhost:8180
 ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL

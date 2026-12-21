@@ -1,0 +1,3 @@
+name: mycharacter-prod
+include:
+  - path: [compose.base.yml, compose.prod.yml]

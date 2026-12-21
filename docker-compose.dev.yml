@@ -1,0 +1,46 @@
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_EXTERNAL_PORT:-15432}:5432"
+  backend:
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+  postgres-exporter:
+    ports:
+      - "127.0.0.1:${POSTGRES_EXPORTER_PORT:-9187}:9187"
+  prometheus:
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+  grafana:
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+  adminer:
+    networks: [database]
+    image: adminer:latest
+    restart: unless-stopped
+    profiles: ["tools"]
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8081}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  keycloak:
+    environment:
+      VITE_ORIGIN: http://localhost:5173
+
+  reverse-proxy:
+    environment:
+      MODE: dev
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      AUTH_ORIGIN: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      APP_PORT: ${FRONTEND_PORT:-3000}
+      AUTH_PORT: ${KEYCLOAK_PORT:-8180}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
+
+# Docker не публикует порты контейнера, подключённого только к internal-сети.
+networks:
+  database:
+    internal: false

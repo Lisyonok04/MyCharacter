@@ -17,3 +17,5 @@ dist/
 .project
 .factorypath
 .settings/
+
+.env.prod

@@ -1,0 +1,31 @@
+services:
+  reverse-proxy:
+    environment:
+      SYSLOG_HOST: ${PROXY_NETWORK_PREFIX:-10.213.91}.62
+
+  alloy:
+    image: grafana/alloy:v1.12.2
+    restart: unless-stopped
+    command: ["run", "/etc/alloy/config.alloy"]
+    networks:
+      status:
+        ipv4_address: ${PROXY_NETWORK_PREFIX:-10.213.91}.62
+      monitoring:
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+
+  loki:
+    image: grafana/loki:3.6.3
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/mycharacter.yml"]
+    networks: [monitoring]
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/mycharacter.yml:ro
+      - loki-data:/loki
+
+  grafana:
+    volumes:
+      - ./monitoring/loki-datasource.yml:/etc/grafana/provisioning/datasources/loki.yml:ro
+
+volumes:
+  loki-data:

@@ -50,8 +50,19 @@ def check_player_journey(url):
         click(".category-card")
         click(".onboarding__submit")
         expected_reward = field(".quest-item__xp").text
+        # Move the browser clock inside updateToken(30)'s refresh window.
+        browser.execute_script("""
+            const getTime = Date.prototype.getTime;
+            Date.prototype.getTime = function () { return getTime.call(this) + 280000; };
+            performance.clearResourceTimings();
+        """)
         click(".quest-item__btn")
         assert field(".xp-toast__amount").text == expected_reward
+
+        assert browser.execute_script("""
+            return performance.getEntriesByType('resource').some(
+                r => r.name.endsWith('/protocol/openid-connect/token'));
+        """), "No token refresh before quest completion"
 
         browser.refresh()
         field(".dashboard__nickname")

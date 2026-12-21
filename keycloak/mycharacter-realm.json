@@ -95,15 +95,15 @@
       "standardFlowEnabled": true,
       "redirectUris": [
         "${WEB_ORIGIN}/",
-        "http://localhost:5173/"
+        "${VITE_ORIGIN}/"
       ],
       "webOrigins": [
         "${WEB_ORIGIN}",
-        "http://localhost:5173"
+        "${VITE_ORIGIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${WEB_ORIGIN}/##http://localhost:5173/"
+        "post.logout.redirect.uris": "${WEB_ORIGIN}/##${VITE_ORIGIN}/"
       },
       "defaultClientScopes": [
         "basic",
