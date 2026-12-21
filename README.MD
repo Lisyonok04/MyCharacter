@@ -18,13 +18,16 @@
 
 Защищённый стенд использует [docker-compose.yml](docker-compose.yml) и тома `mcsecure`. Первый запуск выполняй через скрипт. Файл `.env` не требуется. **Не удаляй и не пересылай `.secure/`**. Там хранятся пароли и закрытые ключи этой установки. [Настройка доверия, доступы, диагностика и ротация](security/README.md).
 
+**Обновление существующего стенда.** Перед запуском сохрани резервные копии обеих БД и каталога `.secure/`. Keycloak пропускает импорт существующего realm. Проверь [имя персонажа и вход по почте](#обновление-действующего-realm), [роль game-admin и адрес /admin](#панель-администратора). Для HTTPS используй https://localhost:3443/admin и запускай обновление через `start`. Если уже есть демо-аккаунт, укажи для него имя «Путник» и используй его почту для входа.
+
 ## Стек технологий
 
 * **Backend:** Java 25 (BellSoft Liberica), Spring Boot 3.5, Spring Data JPA, OpenAPI Generator
-* **Frontend:** React 19 + Vite 8, в контейнере собирается и раздаётся nginx (он же проксирует API)
+* **Frontend:** React 19 + Vite 8, статику отдаёт внутренний Nginx
+* **Reverse proxy** — отдельный Nginx для React, API и Keycloak. [Production с Certbot, перенос и журналы](reverse-proxy/README.md)
 * **Античит:** Python 3.12, FastAPI + Uvicorn (проверка частоты действий игрока)
 * **База данных:** PostgreSQL 18, Liquibase (автоматические миграции схемы `mc` и демо-данных)
-* **Инфраструктура:** Docker Compose, Keycloak, Adminer, postgres-exporter, Prometheus, Grafana
+* **Инфраструктура:** Docker Compose, Keycloak, RabbitMQ 4.2, Adminer, postgres-exporter, Prometheus, Grafana
 
 ---
 
@@ -32,8 +35,8 @@
 
 Дальше указаны порты и команды для [compose.dev.yaml](compose.dev.yaml). Он использует прежний проект `mycharacter`, отдельные базы и настройки `.env`. Здесь доступны Swagger, Adminer и прямые подключения к сервисам. Для презентации используй защищённый запуск выше.
 
-1. Скопируй `.env.example` в `.env`. Заполни `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `BACKEND_CLIENT_SECRET`, `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` разными случайными значениями из менеджера паролей. Для нового экземпляра также задай пароль игровой БД в `DB_PASSWORD`. При обновлении существующей БД сохрани её действующий пароль.
-2. Запусти `docker compose up --build -d --wait`. Первый запуск импортирует realm `mycharacter`. Ту же сборку запускает конфигурация IntelliJ IDEA **MyCharacter Full Stack**.
+1. Скопируй `.env.example` в `.env`. Заполни `RABBIT_PUBLISH_PASSWORD`, `RABBIT_CONSUME_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `BACKEND_CLIENT_SECRET`, `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` разными случайными значениями из менеджера паролей. Для нового экземпляра также задай пароль игровой БД в `DB_PASSWORD`. При обновлении существующей БД сохрани её действующий пароль.
+2. Запусти `docker compose -f compose.dev.yaml up --build -d --wait`. Первый запуск импортирует realm `mycharacter`.
 3. Открой http://localhost:3000 и выбери **Создать персонажа**. Введи имя персонажа, почту и пароль (от 12 символов), подтверди пароль. Выбери до трёх путей развития и выполни задание. Для повторного входа используй почту и пароль. Если выбор путей ещё не сохранён, игра вернётся к нему. Кнопка «Выйти» завершает сеанс Keycloak.
 
 | Сервис | Локальный адрес |
@@ -43,7 +46,7 @@
 | Swagger UI | http://localhost:8080/swagger-ui/index.html |
 | Состояние backend | http://localhost:8080/actuator/health |
 
-При смене порта фронтенда обнови `FRONTEND_PORT` и `WEB_ORIGIN`, при смене порта Keycloak обнови `KEYCLOAK_PORT` и `KEYCLOAK_PUBLIC_URL`. Origin и публичный URL задаются без завершающего слеша. Для Vite разрешён также http://localhost:5173. Из каталога `frontend` выполни `npm ci` и `npm run dev`. По умолчанию Vite проксирует `/api` в backend на порту 8080.
+При смене порта фронтенда обнови `FRONTEND_PORT` и `WEB_ORIGIN`, при смене порта Keycloak обнови `KEYCLOAK_PORT` и `KEYCLOAK_PUBLIC_URL`. Origin и публичный URL задаются без завершающего слеша. Для Vite разрешён также http://localhost:5173. Из каталога `frontend` выполни `npm ci` и `npm run dev`. По умолчанию Vite проксирует `/api` на Nginx по адресу http://localhost:3000.
 
 ### Вход и доступ к API
 
@@ -62,13 +65,56 @@ React входит через публичный клиент `mycharacter-web` 
 
 Перед начислением опыта backend получает служебный токен через `client_credentials` и вызывает античит внутри сети Compose. FastAPI проверяет подпись RS256, издателя, срок действия, получателя `anticheat-api`, клиента `backend-service` и право `anticheat.validate`. Античит возвращает `429` при превышении частоты. Если проверка недоступна, backend возвращает `503`. В обоих случаях игрок сохраняет прежний XP. Лимиты задают `ANTI_CHEAT_MIN_INTERVAL_MS`, `ANTI_CHEAT_WINDOW_SECONDS` и `ANTI_CHEAT_MAX_ACTIONS`. Счётчики хранятся в памяти одного процесса античита и сбрасываются при его перезапуске.
 
+### Чтение и изменение данных
+
+```text
+Браузер → Nginx → backend (Spring Security, JWT)
+                    ├─ GET  → PostgreSQL → ответ
+                    └─ POST → mc.commands → 202 + Location
+                                   ↓ publisher
+                               RabbitMQ → worker → античит для квестов
+                                             ↓
+                                   прогресс + результат в PostgreSQL
+```
+
+Контейнеры `backend` и `worker` собираются из одного Dockerfile. Шлюз выполняет чтение и принимает команды. Обработчик изменений слушает RabbitMQ, его HTTP доступен только на loopback контейнера для healthcheck. Nginx находится в отдельной сети со шлюзом. Порт шлюза доступен напрямую только в HTTP-режиме разработки. RabbitMQ наружу не публикуется. Административные изменения выполняются синхронно через /api/v1/admin с проверкой роли и записью в журнал. Брокер работает в сети `commands` с отдельными правами для публикации и чтения. Management UI отключён.
+
+1. Для всех игровых POST, включая создание персонажа и демо-сброс, шлюз проверяет JWT, права, формат запроса и при необходимости владельца. Сохраняет команду в PostgreSQL и возвращает `202 Accepted`, заголовок `Location: /api/v1/operations/{id}` и тело `{"operationId":"…","status":"PENDING"}`. До приёма возможны обычные ошибки валидации и доступа.
+2. Запрашивай `GET /api/v1/operations/{id}` с токеном того же аккаунта. Пока ответ `202`, команда ожидает результата. После выполнения приходит `200` с прежним JSON действия либо ошибка действия, например `409` или `429`. Чужой ID возвращает `404`. Интерфейс сам опрашивает API с интервалом от 250 мс до 3 секунд, хранит ID в sessionStorage и продолжает ожидание после обновления вкладки.
+3. Для повтора POST передай тот же заголовок `Idempotency-Key` в формате UUID. Шлюз вернёт исходный ID. Изменение команды с тем же ключом даст `409`. Результат и ключ хранятся 24 часа после завершения. Одновременно принимается одно действие на аккаунт, второе получает `429`. Между разными аккаунтами порядок не гарантируется.
+
+### Ограничения и восстановление
+
+* Nginx ограничивает размер тела до 8 КиБ для игровых запросов и 64 КиБ для административных, запись до 5 запросов/с на IP с запасом на всплеск из 10 запросов, весь API до 30 запросов/с (20 в production) с запасом в 40. При превышении частоты ответ `429`. Если перед Nginx стоит ещё один прокси, настрой доверенные адреса реального IP.
+* Таблица `mc.commands` служит журналом операций и transactional outbox. При 500 незавершённых командах шлюз отвечает `503`. В RabbitMQ отправляется только UUID. Шлюз ждёт подтверждения доставки в очередь, повторяет публикацию при сбоях брокера. Очередь `commands` ограничена 500 сообщениями и 1 МиБ, при переполнении отклоняет новые публикации. После 10 минут ожидания или смены даты по часам БД команда истекает с `408`.
+* Обработчик берёт по одному сообщению, повторно сверяет владельца персонажа, выполняет проверку античита и фиксирует прогресс и результат одной транзакцией. Повторная доставка завершённого ID ничего не меняет. Подтверждение брокеру уходит после возврата из обработчика. Проверка ролей Keycloak происходит при приёме, выход из аккаунта не отменяет принятых команд.
+* Ошибки игровых правил завершают команду сразу. Для непредвиденных сбоев предусмотрено три попытки обработки, затем ID попадает в `commands.dlq` (до 1000 сообщений, до 7 дней). Если БД недоступна даже для записи ошибки, после восстановления сработает ограничение времени ожидания.
+* Это односерверный стенд. Очередь ограничивает нагрузку на обработчик изменений. Для чтения, приёма команды и получения результата нужна доступная PostgreSQL. Один брокер с постоянным томом выдерживает штатный перезапуск, потерю диска такая конфигурация не покрывает.
+
+### Демонстрация очереди
+
+На отдельном тестовом стенде войди в игру и открой в Grafana **RabbitMQ · Игровые команды**. Останови обработчик, выполни задание и посмотри на количество ожидающих команд. В другой вкладке по-прежнему можно читать профиль. После запуска обработчика дождись начисления опыта.
+
+```bash
+docker compose stop worker
+# Нажми «Выполнить» в браузере
+docker compose exec rabbitmq rabbitmqctl list_queues -p game name messages_ready messages_unacknowledged consumers
+docker compose start worker
+```
+
+Автоматическая проверка ниже регистрирует нового пользователя, останавливает обработчик, перезапускает брокер с ожидающей командой, обновляет вкладку и проверяет результат после запуска обработчика. Укажи имя **одноразового** проекта Compose и его URL. Для проверки нужна пустая основная очередь.
+
+```bash
+./security/test-journey.sh --recovery-project mcsecure
+```
+
 ### Панель администратора
 
-Панель доступна по адресу http://localhost:3000/admin и по ссылке **Админка** в игре. Создавать игрового персонажа для входа в панель не требуется. Backend проверяет право `character.play` и realm-роль `game-admin` на всех маршрутах `/api/v1/admin/**`. Роль `demo-admin` даёт доступ только к отдельной операции сброса на демостенде.
+Панель доступна по адресу https://localhost:3443/admin (в HTTP-режиме http://localhost:3000/admin) и по ссылке **Админка** в игре. Создавать игрового персонажа для входа в панель не требуется. Backend проверяет право `character.play` и realm-роль `game-admin` на всех маршрутах `/api/v1/admin/**`. Роль `demo-admin` даёт доступ только к отдельной операции сброса на демостенде.
 
 1. В консоли Keycloak выбери realm `mycharacter`. На новом стенде импорт уже создаёт роль и настраивает клиент. Если realm существовал до обновления, создай realm-роль `game-admin`. В **Clients → mycharacter-web → Client scopes → mycharacter-web-dedicated → Scope** добавь её в список разрешённых ролей. В **Valid redirect URIs** клиента добавь адрес панели, например `http://localhost:3000/admin`, а для Vite также `http://localhost:5173/admin`. Сохрани прежние адреса входа.
 2. В **Users → нужный пользователь → Role mapping → Assign role** назначь `game-admin` только администраторам игры. Выйди из игры и войди снова для получения нового токена.
-3. Пересобери изменённые сервисы командой `docker compose up -d --build backend anticheat frontend`. При старте backend Liquibase применит миграцию `008-admin.sql`.
+3. Пересобери изменённые сервисы командой `docker compose -f compose.dev.yaml up -d --build --wait`. При старте backend Liquibase применит миграцию `008-admin.sql`.
 
 Панель обновляет данные каждые 30 секунд. DAU считает уникальных игроков, выполнивших хотя бы одно задание сегодня. Журнал показывает 30 последних действий с идентификатором администратора из Keycloak. Поиск по почте работает для профилей с заполненным полем `mc.players.email`.
 
@@ -91,7 +137,7 @@ Keycloak пропускает существующий realm при импорт
 2. В **User profile** оставь `firstName` и `lastName` необязательными и доступными только администратору. Перед `email` добавь строковый атрибут `characterName` с подписью `${characterName}`, правами просмотра и изменения для пользователя и администратора, валидаторами `length` (1–64) и `person-name-prohibited-characters`.
 3. Для уже привязанных игроков заполни `characterName` значением `mc.players.character_name` по паре издателя и ID аккаунта (`oidc_issuer`, `oidc_subject`). Затем сделай атрибут обязательным для пользователей. Иначе Keycloak может предложить им дополнить профиль при входе.
 4. В **Clients → mycharacter-web → Client scopes → mycharacter-web-dedicated → Mappers** добавь **User Attribute** с именем `Character name`. Укажи атрибут `characterName`, поле токена `character_name`, тип `String`. Включи только добавление в access token.
-5. Перезапусти Keycloak для обновления темы, пересобери backend и frontend командой `docker compose up -d --build --wait backend frontend`. Для проверки войди заново, чтобы получить свежий токен.
+5. Перезапусти Keycloak для обновления темы, пересобери backend и frontend командой `docker compose -f compose.dev.yaml up -d --build --wait`. Для проверки войди заново, чтобы получить свежий токен.
 
 ### Существующие игроки и обслуживание Keycloak
 
@@ -106,7 +152,7 @@ RETURNING id;
 
 Возвращённый ID должен совпасть с выбранным игроком. Значение `issuer` берётся из discovery-документа realm, `subject` соответствует ID пользователя в этом realm. Совпадение почты или ника не подтверждает владение. Старые токены и пароли приложения после перехода больше не дают доступ. Пароли для входа задаются в Keycloak.
 
-Keycloak хранит пользователей, настройки и ключи подписи в отдельной БД и томе `keycloak-db`. Для восстановления всего приложения нужны резервные копии обеих БД. Файл `keycloak/mycharacter-realm.json` задаёт начальную конфигурацию. При повторном запуске Keycloak пропускает существующий realm. Меняй redirect URI, роли и секрет служебного клиента в действующем realm через Admin Console или Admin API. При ротации секрета обнови также `BACKEND_CLIENT_SECRET` у backend. [Документация по импорту realm](https://www.keycloak.org/server/importExport)
+Keycloak хранит пользователей, настройки и ключи подписи в отдельной БД и томе `keycloak-db`. Для восстановления всего приложения нужны резервные копии обеих БД. Файл `keycloak/mycharacter-realm.json` задаёт начальную конфигурацию. При повторном запуске Keycloak пропускает существующий realm. Меняй redirect URI, роли и секрет служебного клиента в действующем realm через Admin Console или Admin API. При ротации секрета обнови также `BACKEND_CLIENT_SECRET` у worker. [Документация по импорту realm](https://www.keycloak.org/server/importExport)
 
 Compose использует один экземпляр Keycloak с локальным кэшем (`KC_CACHE=local`). При переходе на несколько экземпляров настрой кластерный кэш. Стенд рассчитан на локальный HTTP и loopback-порты. Для внешнего развёртывания настрой HTTPS и постоянный публичный issuer до регистрации игроков. Для писем подтверждения и восстановления пароля подключи SMTP, затем включи соответствующие действия в realm. Для административных аккаунтов настрой обязательный второй фактор.
 
@@ -118,6 +164,7 @@ Compose использует один экземпляр Keycloak с локал�
 
 ```bash
 uv run tests/player_journey.py http://localhost:3000
+python3 tests/reverse_proxy.py --check-limits
 ```
 
 ## Параметры подключения к БД (PostgreSQL 18)
@@ -141,13 +188,15 @@ docker compose -f compose.dev.yaml --profile tools up -d
 
 ---
 
-## Мониторинг игровой БД
+## Мониторинг игровой БД, Nginx и RabbitMQ
 
 Мониторинг запускается вместе с приложением. Если у тебя уже есть `.env`, добавь два разных пароля в `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` перед запуском. Остальные настройки имеют значения по умолчанию.
 
 | Сервис | Адрес | Переменная порта |
 | --- | --- | --- |
 | Grafana, дашборд PostgreSQL | http://localhost:3001/d/postgresql-overview | `GRAFANA_PORT` |
+| Grafana, Nginx | http://localhost:3001/d/nginx-overview | `GRAFANA_PORT` |
+| Grafana, RabbitMQ | http://localhost:3001/d/rabbitmq-commands | `GRAFANA_PORT` |
 | Prometheus | http://localhost:9090/targets | `PROMETHEUS_PORT` |
 | postgres-exporter | http://localhost:9187/metrics | `POSTGRES_EXPORTER_PORT` |
 
@@ -166,7 +215,7 @@ docker compose -f compose.dev.yaml ps
 
 Просмотр логов бэкенда и базы данных:
 ```bash
-docker compose -f compose.dev.yaml logs -f backend
+docker compose -f compose.dev.yaml logs -f backend worker rabbitmq reverse-proxy
 docker compose -f compose.dev.yaml logs -f db
 docker compose -f compose.dev.yaml logs -f anticheat
 docker compose -f compose.dev.yaml logs -f frontend

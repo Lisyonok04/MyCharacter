@@ -2,6 +2,7 @@ package ru.mycharacter.command;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -22,7 +23,10 @@ public class CommandListener {
 
     @RabbitListener(queues = "commands")
     public void receive(Message message) {
-        processor.process(parseId(message));
+        UUID id = parseId(message);
+        try (var ignored = MDC.putCloseable("requestId", id.toString())) {
+            processor.process(id);
+        }
     }
 
     private UUID parseId(Message message) {

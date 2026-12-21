@@ -1,0 +1,28 @@
+{
+  "uid": "nginx-overview",
+  "title": "MyCharacter · Nginx",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Доступность Nginx",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 6},
+      "targets": [{"refId": "A", "expr": "nginx_up{job=\"nginx\"} or (0 * up{job=\"nginx\"})", "instant": true}]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "HTTP-запросов в секунду",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 6, "y": 0, "w": 18, "h": 6},
+      "targets": [{"refId": "A", "expr": "rate(nginx_http_requests_total{job=\"nginx\"}[2m])", "legendFormat": "req/s"}]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Соединения",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 6, "w": 24, "h": 9},
+      "targets": [{"refId": "A", "expr": "{job=\"nginx\",__name__=~\"nginx_connections_(active|reading|writing|waiting)\"}", "legendFormat": "{{__name__}}"}]
+    }
+  ]
+}

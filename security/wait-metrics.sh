@@ -2,13 +2,13 @@
 # Give Prometheus time to scrape every service before showing the dashboard.
 set -eu
 # The dashboard's increase() queries require at least two samples per series.
-query='count(up{job=~"backend|anticheat|postgres|prometheus"} == 1) == 4
-    and on() (pg_up == 1)
+query='count(up{job=~"backend|anticheat|postgres|prometheus|rabbitmq|nginx"} == 1) == 6
+    and on() (pg_up == 1) and on() (nginx_up == 1)
     and on() (count(min by (job) (count_over_time(mc_security_responses_total{job=~"anticheat|backend"}[1m])) >= 2) == 2)'
 attempt=0
 while [ "$attempt" -lt 30 ]; do
-    if promtool query instant --http.config.file=/client.yml https://127.0.0.1:9090 "$query" | grep -q '=> 4 '; then
-        echo "Prometheus OK: four targets and database metrics available"
+    if promtool query instant --http.config.file=/client.yml https://127.0.0.1:9090 "$query" | grep -q '=> 6 '; then
+        echo "Prometheus OK: six targets and database metrics available"
         exit 0
     fi
     attempt=$((attempt + 1))

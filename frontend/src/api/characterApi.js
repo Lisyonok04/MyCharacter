@@ -1,6 +1,13 @@
 import { request, resumePending } from './http.js';
 
-export async function openMyCharacter() {
+// React StrictMode can restart the effect before the first registration completes.
+let opening;
+export function openMyCharacter() {
+  opening ??= loadProfile().finally(() => { opening = null; });
+  return opening;
+}
+
+async function loadProfile() {
   await resumePending();
   try {
     return await fetchMe();

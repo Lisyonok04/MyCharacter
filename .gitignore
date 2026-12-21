@@ -20,3 +20,4 @@ dist/
 
 # Local secrets, CA and issued certificates
 /.secure/
+.env.prod

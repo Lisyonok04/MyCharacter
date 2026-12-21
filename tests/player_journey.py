@@ -37,7 +37,7 @@ def check_recovery(browser, project, click, wait):
         wait.until(lambda _: ready())
         assert not browser.find_elements(By.CSS_SELECTOR, ".xp-toast__amount")
         compose("restart", "rabbitmq")
-        compose("up", "-d", "--wait", "--no-deps", "rabbitmq")
+        compose("start", "--wait", "--wait-timeout", "60", "rabbitmq")
         assert ready(), "Command did not survive broker restart"
         browser.refresh()
         wait.until(lambda b: b.find_elements(By.CSS_SELECTOR, ".session-logout"))
@@ -61,7 +61,7 @@ def check_player_journey(url, recovery_project=None, demo=False):
     if chromium:
         options.binary_location = chromium
     with webdriver.Chrome(options=options, service=Service(which("chromedriver"))) as browser:
-        wait = WebDriverWait(browser, 20)
+        wait = WebDriverWait(browser, 45 if recovery_project else 20)
 
         def field(selector):
             return wait.until(conditions.visibility_of_element_located((By.CSS_SELECTOR, selector)))
@@ -104,7 +104,17 @@ def check_player_journey(url, recovery_project=None, demo=False):
             check_recovery(browser, recovery_project, click, wait)
             field(".dashboard__nickname")
         else:
+            # Exercise token refresh through the proxy.
+            browser.execute_script("""
+                const getTime = Date.prototype.getTime;
+                Date.prototype.getTime = function () { return getTime.call(this) + 280000; };
+                performance.clearResourceTimings();
+            """)
             click(".quest-item__btn")
+            wait.until(lambda b: b.execute_script("""
+                return performance.getEntriesByType('resource').some(
+                    r => r.name.endsWith('/protocol/openid-connect/token'));
+            """))
             assert field(".xp-toast__amount").text == expected_reward
 
         browser.refresh()

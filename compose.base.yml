@@ -1,0 +1,333 @@
+services:
+  db:
+    networks: [database]
+    image: postgres:18
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+      POSTGRES_DB: ${DB_NAME:-mycharacter}
+    volumes:
+      - db:/var/lib/postgresql/18/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  keycloak-db:
+    networks: [keycloak-db]
+    restart: unless-stopped
+    image: postgres:18
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+    volumes:
+      - keycloak-db:/var/lib/postgresql/18/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    networks:
+      auth-edge:
+        ipv4_address: ${PROXY_NETWORK_PREFIX:-10.213.91}.5
+      auth:
+      keycloak-db:
+    restart: unless-stopped
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start", "--import-realm"]
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    environment:
+      KC_CACHE: local
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: ${PROXY_NETWORK_PREFIX:-10.213.91}.6
+      DEV_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?Set BACKEND_CLIENT_SECRET in .env}
+    volumes:
+      - ./keycloak/themes/mycharacter:/opt/keycloak/themes/mycharacter:ro
+      - ./keycloak/mycharacter-realm.json:/opt/keycloak/data/import/mycharacter-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/localhost/9000; printf \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3; head -1 <&3 | grep -q 200'"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 30s
+
+  rabbitmq:
+    image: rabbitmq:4.2-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    networks: [commands]
+    entrypoint: ["sh", "/start.sh"]
+    environment:
+      RABBIT_PUBLISH_PASSWORD: ${RABBIT_PUBLISH_PASSWORD:?Set RABBIT_PUBLISH_PASSWORD}
+      RABBIT_CONSUME_PASSWORD: ${RABBIT_CONSUME_PASSWORD:?Set RABBIT_CONSUME_PASSWORD}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+      - ./rabbitmq/start.sh:/start.sh:ro
+      - ./rabbitmq/commands.conf:/etc/rabbitmq/conf.d/30-commands.conf:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend: &app
+    networks: [api, database, auth, game, commands]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &app-env
+      COMMAND_ROLE: gateway
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: gateway
+      SPRING_RABBITMQ_PASSWORD: ${RABBIT_PUBLISH_PASSWORD:?}
+      ANTI_CHEAT_MIN_INTERVAL_MS: ${ANTI_CHEAT_MIN_INTERVAL_MS:-3000}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+      DB_HOST: db
+      ANTICHEAT_URL: http://anticheat:8000
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-mycharacter}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-password}
+      OIDC_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/mycharacter
+      OIDC_INTERNAL_REALM: http://keycloak:8080/realms/mycharacter
+      BACKEND_CLIENT_SECRET: unused-by-gateway
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  worker:
+    <<: *app
+    networks: [database, auth, game, commands]
+    depends_on:
+      backend: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    environment:
+      <<: *app-env
+      COMMAND_ROLE: worker
+      SPRING_RABBITMQ_USERNAME: worker
+      SPRING_RABBITMQ_PASSWORD: ${RABBIT_CONSUME_PASSWORD:?}
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?}
+      SERVER_ADDRESS: 127.0.0.1
+      MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
+      SPRING_LIQUIBASE_ENABLED: "false"
+
+  anticheat:
+    networks: [game, auth]
+    build:
+      context: ./anticheat
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      OIDC_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/mycharacter
+      OIDC_JWKS_URL: http://keycloak:8080/realms/mycharacter/protocol/openid-connect/certs
+      ANTI_CHEAT_MIN_INTERVAL_MS: ${ANTI_CHEAT_MIN_INTERVAL_MS:-3000}
+      ANTI_CHEAT_WINDOW_SECONDS: ${ANTI_CHEAT_WINDOW_SECONDS:-60}
+      ANTI_CHEAT_MAX_ACTIONS: ${ANTI_CHEAT_MAX_ACTIONS:-10}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    networks: [frontend]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+    restart: unless-stopped
+
+  exporter-init:
+    networks: [database]
+    image: postgres:18
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${DB_USERNAME:-postgres}
+      PGPASSWORD: ${DB_PASSWORD:-password}
+      PGDATABASE: ${DB_NAME:-mycharacter}
+      POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?Set POSTGRES_EXPORTER_PASSWORD in .env}
+    volumes:
+      - ./monitoring/create-exporter.sql:/create-exporter.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/create-exporter.sql"]
+
+  postgres-exporter:
+    networks: [database, monitoring]
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    restart: unless-stopped
+    depends_on:
+      exporter-init:
+        condition: service_completed_successfully
+    environment:
+      DATA_SOURCE_URI: db:5432/${DB_NAME:-mycharacter}?sslmode=disable
+      DATA_SOURCE_USER: mc_exporter
+      DATA_SOURCE_PASS: ${POSTGRES_EXPORTER_PASSWORD:?}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9187/metrics | grep -q '^pg_up 1'"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+
+  prometheus:
+    networks: [monitoring, commands]
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  grafana:
+    networks: [monitoring]
+    image: grafana/grafana:13.3
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  reverse-proxy:
+    build: ./reverse-proxy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_healthy
+      anticheat:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      frontend:
+      api:
+      auth-edge:
+        ipv4_address: ${PROXY_NETWORK_PREFIX:-10.213.91}.6
+      status:
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/status"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    command: ["--nginx.scrape-uri=http://reverse-proxy:8081/status"]
+    restart: unless-stopped
+    depends_on:
+      reverse-proxy:
+        condition: service_healthy
+    networks: [status, monitoring]
+
+networks:
+  commands:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.160/28
+  # Small allocations from a single configurable /24 per stack.
+  auth-edge:
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.0/28
+  frontend:
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.16/28
+  api:
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.32/28
+  status:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.48/28
+  auth:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.64/28
+  game:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.80/28
+  database:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.96/28
+  keycloak-db:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.112/28
+  monitoring:
+    ipam:
+      config:
+        - subnet: ${PROXY_NETWORK_PREFIX:-10.213.91}.128/28
+
+volumes:
+  rabbit-data:
+  db:
+  keycloak-db:
+  prometheus-data:
+  grafana-data:

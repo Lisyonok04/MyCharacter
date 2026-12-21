@@ -20,8 +20,6 @@ export default function OnboardingScreen({ characterId, welcomeName, onCompleted
         const mapped = (branches ?? []).map((b) => ({
           // branchId — числовой id ветки, его принимает POST /character/categories.
           branchId: b.id,
-          // frontendId — стабильный ключ для разметки (sport, coding, ...).
-          uiKey: b.frontendId || b.code?.toLowerCase() || String(b.id),
           title: b.name,
           icon: b.icon || '📜',
           xp: b.branchXp ?? 0,
@@ -77,7 +75,7 @@ export default function OnboardingScreen({ characterId, welcomeName, onCompleted
       <div className="onboarding__grid">
         {categories.map((c) => (
           <CategoryCard
-            key={c.uiKey}
+            key={c.branchId}
             {...c}
             selected={selected.includes(c.branchId)}
             disabled={selected.length >= MAX_PATHS}

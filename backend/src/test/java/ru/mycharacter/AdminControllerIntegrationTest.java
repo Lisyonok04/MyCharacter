@@ -53,6 +53,13 @@ class AdminControllerIntegrationTest extends QueuedRequests {
     }
 
     @Test
+    void adminListSupportsProfilesWithoutNickname() throws Exception {
+        db.update("update mc.players set nickname=null, character_name='Рагнар' where id=1");
+        mvc.perform(get(API).with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.players[0].nickname").value("Рагнар"));
+    }
+
+    @Test
     void catalogPreservesHistoryAndRejectsCycles() throws Exception {
         mvc.perform(put(API + "/quests/1").with(admin).contentType(MediaType.APPLICATION_JSON)
                 .content(QUEST.replace("parent_quest_id\":1", "parent_quest_id\":2"))).andExpect(status().isBadRequest());

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -64,7 +65,8 @@ public class CommandGateway {
         if (db.queryForObject("select count(*) from mc.commands where status is null", Long.class) >= 500) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Очередь заполнена");
         }
-        UUID id = UUID.randomUUID();
+        // SecurityAuditFilter generates this UUID locally. Reuse it across the broker.
+        UUID id = UUID.fromString(MDC.get("requestId"));
         int inserted = db.update("""
                 insert into mc.commands(id,issuer,subject,request_key,payload) values (?,?,?,?,?)
                 on conflict do nothing

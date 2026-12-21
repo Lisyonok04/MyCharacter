@@ -23,7 +23,8 @@ def check_gateway():
         policy = response.headers["Content-Security-Policy"]
         assert "script-src 'self'" in policy and "'unsafe-inline'" not in policy
         assert response.headers["X-Frame-Options"] == "DENY"
-    for path, code in [("/api/v1/character/me", 401), ("/actuator/prometheus", 404)]:
+    for path, code in [("/api/v1/character/me", 401), ("/api/v1/admin", 401),
+                       ("/actuator/prometheus", 404), ("/api/v1/dev/reset", 404)]:
         try:
             urlopen("https://localhost:3443" + path, context=context, timeout=5)
         except HTTPError as error:
@@ -104,7 +105,17 @@ def check_database():
     FROM pg_roles WHERE rolname='mc_app'
     """
     assert inside("db", "psql", "-U", "postgres", "-d", "mycharacter", "-Atc", query) == "t"
-    for service, role in [("db", "mc_app"), ("keycloak-db", "kc_app")]:
+    query = """
+    SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+       AND NOT has_column_privilege('mc_worker','mc.players','password_hash','SELECT')
+       AND NOT has_column_privilege('mc_worker','mc.players','oidc_subject','UPDATE')
+       AND NOT has_table_privilege('mc_worker','mc.sanctions','UPDATE')
+       AND NOT has_table_privilege('mc_worker','mc.commands','INSERT')
+       AND has_column_privilege('mc_worker','mc.commands','result','UPDATE')
+    FROM pg_roles WHERE rolname='mc_worker'
+    """
+    assert inside("db", "psql", "-U", "postgres", "-d", "mycharacter", "-Atc", query) == "t"
+    for service, role in [("db", "mc_app"), ("db", "mc_worker"), ("keycloak-db", "kc_app")]:
         sql = f"""SELECT bool_and(ssl) FROM pg_stat_ssl JOIN pg_stat_activity USING(pid)
                   WHERE usename='{role}'"""
         assert inside(service, "psql", "-U", "postgres", "-Atc", sql) == "t"
@@ -125,12 +136,12 @@ def check_metrics():
         return get(f"datasources/proxy/uid/prometheus/api/v1/query?{params}")["data"]["result"]
 
     jobs = {r["metric"]["job"] for r in query("up == 1")}
-    assert {"backend", "anticheat", "postgres", "prometheus"} <= jobs, jobs
+    assert {"backend", "anticheat", "postgres", "prometheus", "rabbitmq", "nginx"} <= jobs, jobs
     assert query("pg_up == 1")
     for job in ("backend", "anticheat"):
         rows = query('mc_security_responses_total{job="' + job + '"}')
         assert {r["metric"]["status"] for r in rows} == {"401", "403", "429", "500", "503"}
-    for uid in ("mc-security", "postgresql-overview"):
+    for uid in ("mc-security", "postgresql-overview", "nginx-overview", "rabbitmq-commands"):
         panels = get(f"dashboards/uid/{uid}")["dashboard"]["panels"]
         assert panels
         for panel in panels:
