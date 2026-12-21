@@ -19,7 +19,8 @@ def check_player_journey(url):
     options = webdriver.ChromeOptions()
     options.add_argument("--headless=new")
     options.add_argument("--window-size=1440,1000")
-    username = "player-" + uuid4().hex[:12]
+    email = f"player-{uuid4().hex[:12]}@example.test"
+    character_name = "Рагнар"
     password = secrets.token_urlsafe(24)
 
     chromium = which("chromium")
@@ -36,17 +37,19 @@ def check_player_journey(url):
 
         browser.get(url)
         click("#kc-registration a")
-        field('[name="email"]')
-        assert not browser.find_elements(By.CSS_SELECTOR, '[name="firstName"], [name="lastName"]')
+        field('[name="characterName"]')
+        assert not browser.find_elements(
+            By.CSS_SELECTOR, '[name="firstName"], [name="lastName"], [name="username"], [name="nickname"]'
+        )
         for name, value in {
-            "email": username + "@example.test",
-            "username": username, "password": password, "password-confirm": password,
+            "email": email, "characterName": character_name,
+            "password": password, "password-confirm": password,
         }.items():
             field(f'[name="{name}"]').send_keys(value)
         click('[type="submit"]')
-        field('[name="nickname"]').send_keys(username)
-        field('[name="characterName"]').send_keys("Путник")
-        click(".auth__submit")
+        assert character_name in field(".onboarding__intro").text
+        browser.refresh()
+        assert character_name in field(".onboarding__intro").text
         click(".category-card")
         click(".onboarding__submit")
         expected_reward = field(".quest-item__xp").text
@@ -59,10 +62,10 @@ def check_player_journey(url):
         assert field(".quest-item--done .quest-item__xp").text == expected_reward
 
         click(".session-logout")
-        field("#username").send_keys(username)
+        field("#username").send_keys(email)
         field("#password").send_keys(password)
         click('[type="submit"]')
-        assert username in field(".dashboard__nickname").text.lower()
+        assert field(".dashboard__nickname").text.casefold() == character_name.casefold()
 
 
 if __name__ == "__main__":

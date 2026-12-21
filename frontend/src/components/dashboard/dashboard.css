@@ -20,7 +20,7 @@
 }
 .dashboard__identity { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .dashboard__nickname {
-  margin: 0; font-size: 28px; font-weight: 800;
+  margin: 0; overflow-wrap: anywhere; font-size: 28px; font-weight: 800;
   text-transform: uppercase; letter-spacing: .1em;
 }
 .dashboard__level { color: #c4b5fd; letter-spacing: .15em; text-transform: uppercase; font-size: 14px; }

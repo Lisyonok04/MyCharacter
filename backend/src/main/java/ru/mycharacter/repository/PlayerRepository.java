@@ -17,6 +17,14 @@ public interface PlayerRepository extends JpaRepository<PlayerEntity, Long> {
 
     Optional<PlayerEntity> findByOidcIssuerAndOidcSubject(String issuer, String subject);
 
+    @Modifying
+    @Query(value = """
+            INSERT INTO mc.players (oidc_issuer, oidc_subject, character_name)
+            VALUES (:issuer, :subject, :name)
+            ON CONFLICT (oidc_issuer, oidc_subject) DO NOTHING
+            """, nativeQuery = true)
+    int insertIfAbsent(String issuer, String subject, String name);
+
     /** Обнуляет прогресс всех аккаунтов для демонстрационного стенда. */
     @Modifying(clearAutomatically = true)
     @Query("""

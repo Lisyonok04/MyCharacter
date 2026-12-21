@@ -1,6 +1,10 @@
 import { request } from './http.js';
 
-export function fetchMe() {
+export function openMyCharacter() {
+  return request('/character/me', { method: 'POST' });
+}
+
+function fetchMe() {
   return request('/character/me');
 }
 

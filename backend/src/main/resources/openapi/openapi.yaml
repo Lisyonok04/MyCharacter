@@ -174,13 +174,8 @@ paths:
     post:
       tags:
       - Workflow
-      operationId: createPlayer
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NewPlayer'
-        required: true
+      operationId: openMyCharacter
+      summary: Открыть профиль или создать его по данным токена при первом входе
       responses:
         '200':
           description: OK
@@ -188,8 +183,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CharacterProfileResponse'
-        '409':
-          description: Ник уже занят
+        '400':
+          description: В токене нет корректного имени для нового персонажа
 
   /api/v1/character/branches:
     get:
@@ -283,7 +278,6 @@ components:
       type: object
       required:
         - id
-        - nickname
         - characterName
         - level
         - totalXp
@@ -301,6 +295,7 @@ components:
           example: 1
         nickname:
           type: string
+          description: Ник старого профиля, у новых игроков отсутствует
           example: "Hero"
         characterName:
           type: string
@@ -700,21 +695,6 @@ components:
         currentStreak:
           type: integer
           format: int32
-
-    NewPlayer:
-      type: object
-      properties:
-        nickname:
-          type: string
-          maxLength: 64
-          minLength: 0
-        characterName:
-          type: string
-          maxLength: 64
-          minLength: 0
-      required:
-      - characterName
-      - nickname
 
     QuestStatRewardDto:
       type: object

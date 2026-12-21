@@ -93,10 +93,7 @@ export default function Dashboard({ characterId, onChangePaths }) {
         <header className="dashboard__header">
           <div className="dashboard__avatar" aria-hidden />
           <div className="dashboard__identity">
-            <h1 className="dashboard__nickname">
-              {character.nickname}
-              {character.characterName ? ` · ${character.characterName}` : ''}
-            </h1>
+            <h1 className="dashboard__nickname">{character.characterName}</h1>
             <span className="dashboard__level">
               Уровень {character.level}
               {character.currentStreak != null ? ` · Стрик: ${character.currentStreak} дн.` : ''}

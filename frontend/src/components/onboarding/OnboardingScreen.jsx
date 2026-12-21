@@ -5,7 +5,7 @@ import './onboarding.css';
 
 const MAX_PATHS = 3;
 
-export default function OnboardingScreen({ characterId, onCompleted }) {
+export default function OnboardingScreen({ characterId, welcomeName, onCompleted }) {
   const [categories, setCategories] = useState([]);
   const [selected, setSelected] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +65,10 @@ export default function OnboardingScreen({ characterId, onCompleted }) {
     <section className="onboarding">
       <header className="onboarding__header">
         <span className="onboarding__castle" aria-hidden>🏰</span>
-        <h1 className="onboarding__title">Выбери до 3 путей развития, путник</h1>
+        <div className="onboarding__intro">
+          {welcomeName && <p>Добро пожаловать, {welcomeName}!</p>}
+          <h1 className="onboarding__title">Выбери до 3 путей развития</h1>
+        </div>
         <span className="onboarding__castle" aria-hidden>🏰</span>
       </header>
 
