@@ -116,9 +116,15 @@ else:
 
 def check_database():
     query = """
+    SELECT NOT EXISTS (
+        SELECT FROM information_schema.columns
+        WHERE table_schema='mc' AND table_name='players' AND column_name='password_hash'
+    )
+    """
+    assert inside("db", "psql", "-U", "postgres", "-d", "mycharacter", "-Atc", query) == "t"
+    query = """
     SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
        AND NOT has_schema_privilege('mc_app','mc','CREATE')
-       AND NOT has_column_privilege('mc_app','mc.players','password_hash','SELECT')
        AND NOT has_column_privilege('mc_app','mc.players','oidc_subject','UPDATE')
        AND NOT has_table_privilege('mc_exporter','mc.players','SELECT')
        AND has_column_privilege('mc_app','mc.players','total_xp','UPDATE')
@@ -127,7 +133,6 @@ def check_database():
     assert inside("db", "psql", "-U", "postgres", "-d", "mycharacter", "-Atc", query) == "t"
     query = """
     SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
-       AND NOT has_column_privilege('mc_worker','mc.players','password_hash','SELECT')
        AND NOT has_column_privilege('mc_worker','mc.players','oidc_subject','UPDATE')
        AND NOT has_table_privilege('mc_worker','mc.sanctions','UPDATE')
        AND NOT has_table_privilege('mc_worker','mc.commands','INSERT')
