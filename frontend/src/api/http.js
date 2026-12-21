@@ -1,18 +1,17 @@
-export const API_BASE =
-  (import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
-  'http://localhost:8080/api/v1';
+import { session } from './authApi.js';
 
-export const TOKEN_KEY = 'mc_token';
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => localStorage.setItem(TOKEN_KEY, t);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export async function request(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  try {
+    await session.updateToken(30);
+  } catch {
+    await session.login();
+    throw new Error('Войдите снова');
+  }
+  const headers = { ...options.headers, Authorization: `Bearer ${session.token}` };
+  if (options.body) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`${apiBase}${path}`, { ...options, headers });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const error = new Error(body?.message || `Ошибка API: ${response.status}`);

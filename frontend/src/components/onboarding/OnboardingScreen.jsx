@@ -14,7 +14,7 @@ export default function OnboardingScreen({ characterId, onCompleted }) {
 
   useEffect(() => {
     let active = true;
-    fetchBranches(characterId)
+    fetchBranches()
       .then((branches) => {
         if (!active) return;
         const mapped = (branches ?? []).map((b) => ({
@@ -52,7 +52,7 @@ export default function OnboardingScreen({ characterId, onCompleted }) {
     setSaving(true);
     setError(null);
     try {
-      const character = await submitCharacterCategories(selected, characterId);
+      const character = await submitCharacterCategories(selected);
       onCompleted?.(character);
     } catch (e) {
       setError(e.message);

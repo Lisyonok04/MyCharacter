@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.mycharacter.dto.CategoryListResponse;
 import ru.mycharacter.dto.CategorySelectionRequest;
 import ru.mycharacter.dto.CategorySelectionResponse;
+import ru.mycharacter.security.CurrentPlayer;
 import ru.mycharacter.service.CategoryService;
 
 @RestController
@@ -19,19 +20,21 @@ import ru.mycharacter.service.CategoryService;
 @RequiredArgsConstructor
 public class CategoryController {
 
+    private final CurrentPlayer currentPlayer;
     private final CategoryService categoryService;
 
     @GetMapping("/categories")
     public ResponseEntity<CategoryListResponse> getAvailableCategories(
             @RequestParam(required = false) Long playerId
     ) {
-        return ResponseEntity.ok(categoryService.getAvailableCategories(playerId));
+        return ResponseEntity.ok(categoryService.getAvailableCategories(currentPlayer.requireId(playerId)));
     }
 
     @PostMapping("/character/categories")
     public ResponseEntity<CategorySelectionResponse> selectCategories(
             @Valid @RequestBody CategorySelectionRequest request
     ) {
-        return ResponseEntity.ok(categoryService.selectCategories(request));
+        return ResponseEntity.ok(categoryService.selectCategories(new CategorySelectionRequest(
+                currentPlayer.requireId(request.playerId()), request.branchIds())));
     }
 }

@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TaskService {
 
+    private final AnticheatClient anticheat;
     private final PlayerRepository playerRepository;
     private final PlayerBranchRepository playerBranchRepository;
     private final PlayerStatRepository playerStatRepository;
@@ -53,7 +54,7 @@ public class TaskService {
                 ? questRepository.findAllWithBranch()
                 : questRepository.findByBranchIdWithBranch(branchId);
 
-        Set<Long> selectedBranchIds = playerBranchRepository.findByPlayerId(playerId).stream()
+        Set<Long> selectedBranchIds = playerBranchRepository.findByPlayerIdAndSelectedTrue(playerId).stream()
                 .map(pb -> pb.getBranch().getId())
                 .collect(Collectors.toSet());
 
@@ -87,14 +88,14 @@ public class TaskService {
 
     @Transactional
     public CompleteTaskResponse completeTask(Long taskId, Long playerId) {
-        PlayerEntity player = playerRepository.findById(playerId)
+        PlayerEntity player = playerRepository.lockById(playerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found"));
 
         QuestEntity quest = questRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found"));
 
         Long branchId = quest.getBranch().getId();
-        PlayerBranchEntity playerBranch = playerBranchRepository.findByPlayerIdAndBranchId(playerId, branchId)
+        PlayerBranchEntity playerBranch = playerBranchRepository.findByPlayerIdAndBranchIdAndSelectedTrue(playerId, branchId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Сначала выберите категорию этого задания"
@@ -105,13 +106,10 @@ public class TaskService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Задание уже выполнено сегодня");
         }
 
-        List<QuestStatEntity> questStats = questStatRepository.findByQuestId(taskId);
-        BigDecimal multiplier = questStats.stream()
-                .map(QuestStatEntity::getXpMultiplier)
-                .max(Comparator.naturalOrder())
-                .orElse(BigDecimal.ONE);
+        anticheat.validate(playerId, taskId);
 
-        int xpAwarded = Math.max(1, (int) Math.round(quest.getBaseXp() * multiplier.doubleValue()));
+        List<QuestStatEntity> questStats = questStatRepository.findByQuestId(taskId);
+        int xpAwarded = rewardXp(quest, questStats);
 
         int oldLevel = player.getLevel();
         int totalXp = player.getTotalXp() + xpAwarded;
@@ -189,6 +187,15 @@ public class TaskService {
                 CharacterFormulaHelper.calculateProgressPercent(totalXp, newLevel),
                 statChanges
         );
+    }
+
+    static int rewardXp(QuestEntity quest, List<QuestStatEntity> questStats) {
+        BigDecimal multiplier = questStats.stream()
+                .map(QuestStatEntity::getXpMultiplier)
+                .max(Comparator.naturalOrder())
+                .orElse(BigDecimal.ONE);
+
+        return Math.max(1, (int) Math.round(quest.getBaseXp() * multiplier.doubleValue()));
     }
 
     private void updateStreak(PlayerEntity player, LocalDate today) {

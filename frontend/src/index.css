@@ -4,3 +4,10 @@ body {
   color: #f5f3ff;
   font-family: system-ui, sans-serif;
 }
+.session-logout {
+  position: fixed;
+  z-index: 2;
+  right: 1rem;
+  top: 0.75rem;
+  cursor: pointer;
+}
