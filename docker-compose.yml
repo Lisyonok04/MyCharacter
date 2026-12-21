@@ -52,7 +52,7 @@ services:
   roles:
     image: postgres:18
     networks: [game-db]
-    secrets: [db_admin, db_app, db_monitor]
+    secrets: [db_admin, db_app, db_worker, db_monitor]
     depends_on:
       migrate: {condition: service_completed_successfully}
     environment: *db-client
@@ -132,17 +132,43 @@ services:
       retries: 30
       start_period: 30s
 
-  backend:
+  rabbitmq:
+    image: rabbitmq:4.2-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    networks: [commands]
+    entrypoint: ["sh", "/start.sh"]
+    secrets: [rabbit_publish, rabbit_consume]
+    volumes:
+      - ./.secure/rabbitmq:/tls:ro
+      - ./rabbitmq/tls.conf:/etc/rabbitmq/conf.d/40-tls.conf:ro
+      - rabbit-data:/var/lib/rabbitmq
+      - ./rabbitmq/start.sh:/start.sh:ro
+      - ./rabbitmq/commands.conf:/etc/rabbitmq/conf.d/30-commands.conf:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend: &gateway
     <<: *java
     restart: unless-stopped
-    networks: [game-db, identity, api, checks, api-metrics]
-    secrets: [db_app, backend_client]
+    networks: [game-db, identity, api, checks, api-metrics, commands]
+    secrets:
+      - db_app
+      - source: rabbit_publish
+        target: rabbit_password
     volumes:
       - ./.secure/backend:/tls:ro
     depends_on:
       roles: {condition: service_completed_successfully}
-    environment:
+    environment: &gateway-env
       <<: *jdbc
+      COMMAND_ROLE: gateway
+      SPRING_RABBITMQ_USERNAME: gateway
+      ANTI_CHEAT_MIN_INTERVAL_MS: ${ANTI_CHEAT_MIN_INTERVAL_MS:-3000}
       SPRING_PROFILES_ACTIVE: secure
       TLS_DIR: /tls
       OIDC_ISSUER: https://localhost:8443/realms/mycharacter
@@ -153,6 +179,28 @@ services:
       interval: 5s
       timeout: 4s
       retries: 20
+
+  worker:
+    <<: *gateway
+    networks: [game-db, identity, checks, commands]
+    secrets:
+      - backend_client
+      - source: db_worker
+        target: db_app
+      - source: rabbit_consume
+        target: rabbit_password
+    volumes:
+      - ./.secure/worker:/tls:ro
+    depends_on:
+      roles: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+    environment:
+      <<: *gateway-env
+      COMMAND_ROLE: worker
+      SPRING_RABBITMQ_USERNAME: worker
+      SPRING_DATASOURCE_USERNAME: mc_worker
+      SERVER_ADDRESS: 127.0.0.1
+      MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.21.1
@@ -216,7 +264,7 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.17.0
-    networks: [api-metrics, db-metrics, monitoring]
+    networks: [api-metrics, db-metrics, monitoring, commands]
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--web.config.file=/web.yml"]
     restart: unless-stopped
     volumes:
@@ -267,6 +315,7 @@ services:
       - grafana-data:/var/lib/grafana
 
 networks:
+  commands: {internal: true}
   edge: {}
   dashboards: {}
   login: {internal: true}
@@ -280,12 +329,16 @@ networks:
   monitoring: {internal: true}
 
 volumes:
+  rabbit-data:
   game-data:
   identity-data:
   prometheus-data:
   grafana-data:
 
 secrets:
+  db_worker: {file: ./.secure/secrets/db_worker}
+  rabbit_publish: {file: ./.secure/secrets/rabbit_publish}
+  rabbit_consume: {file: ./.secure/secrets/rabbit_consume}
   db_admin: {file: ./.secure/secrets/db_admin}
   kc_admin_db: {file: ./.secure/secrets/kc_admin_db}
   db_monitor: {file: ./.secure/secrets/db_monitor}

@@ -1,4 +1,4 @@
-export default function QuestItem({ quest, completed, busy, error, onComplete, onQuestClick, id: itemId }) {
+export default function QuestItem({ quest, completed, busy, blocked, error, onComplete, onQuestClick, id: itemId }) {
   const DIFFICULTY_LABELS = {
     1: 'Легко',
     2: 'Средне',
@@ -48,7 +48,7 @@ export default function QuestItem({ quest, completed, busy, error, onComplete, o
       <button
         type="button"
         className="quest-item__btn"
-        disabled={completed || busy}
+        disabled={completed || busy || blocked}
         onClick={(e) => {
           e.stopPropagation();
           onComplete();

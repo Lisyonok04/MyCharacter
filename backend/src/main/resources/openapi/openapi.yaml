@@ -67,14 +67,16 @@ paths:
             schema:
               $ref: '#/components/schemas/CategorySelectionRequest'
       responses:
-        '200':
-          description: Категории сохранены
+        '202':
+          description: Команда принята. Получите результат через GET /api/v1/operations/{id}
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CategorySelectionResponse'
-        '400':
-          description: Нарушен лимит в 3 категории или переданы неверные данные
+                $ref: '#/components/schemas/PendingOperation'
+        '429':
+          description: Уже есть незавершённое действие или превышен лимит
+        '503':
+          description: Очередь заполнена
 
   /api/v1/tasks:
     get:
@@ -123,18 +125,16 @@ paths:
             schema:
               $ref: '#/components/schemas/CompleteTaskRequest'
       responses:
-        '200':
-          description: Задание засчитано
+        '202':
+          description: Команда принята. Получите результат через GET /api/v1/operations/{id}
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CompleteTaskResponse'
-        '409':
-          description: Задание уже выполнено сегодня
+                $ref: '#/components/schemas/PendingOperation'
         '429':
-          description: Античит ограничил частоту действий
+          description: Уже есть незавершённое действие или превышен лимит
         '503':
-          description: Античит недоступен
+          description: Очередь заполнена
 
   /api/v1/skills:
     get:
@@ -177,14 +177,16 @@ paths:
       operationId: openMyCharacter
       summary: Открыть профиль или создать его по данным токена при первом входе
       responses:
-        '200':
-          description: OK
+        '202':
+          description: Команда принята. Получите результат через GET /api/v1/operations/{id}
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CharacterProfileResponse'
-        '400':
-          description: В токене нет корректного имени для нового персонажа
+                $ref: '#/components/schemas/PendingOperation'
+        '429':
+          description: Уже есть незавершённое действие или превышен лимит
+        '503':
+          description: Очередь заполнена
 
   /api/v1/character/branches:
     get:
@@ -254,18 +256,51 @@ paths:
             schema:
               $ref: '#/components/schemas/CompleteQuestRequest'
       responses:
-        '200':
-          description: OK
+        '202':
+          description: Команда принята. Получите результат через GET /api/v1/operations/{id}
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CompleteQuestResponse'
-        '409':
-          description: Задание уже выполнено
+                $ref: '#/components/schemas/PendingOperation'
         '429':
-          description: Античит ограничил частоту действий
+          description: Уже есть незавершённое действие или превышен лимит
         '503':
-          description: Античит недоступен
+          description: Очередь заполнена
+
+  /api/v1/operations/{id}:
+    get:
+      tags:
+        - Workflow
+      operationId: getOperation
+      summary: Получить результат своей команды
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Команда ожидает выполнения
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingOperation'
+        '200':
+          description: Результат исходного действия
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CharacterProfileResponse'
+                  - $ref: '#/components/schemas/CategorySelectionResponse'
+                  - $ref: '#/components/schemas/CompleteTaskResponse'
+                  - $ref: '#/components/schemas/CompleteQuestResponse'
+        '404':
+          description: Операция или объект действия не найдены
+        default:
+          description: Ошибка исходного действия
 
 components:
   securitySchemes:
@@ -274,6 +309,16 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    PendingOperation:
+      type: object
+      required: [operationId, status]
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING]
     CharacterProfileResponse:
       type: object
       required:

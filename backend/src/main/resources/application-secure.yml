@@ -8,6 +8,22 @@ server:
     enabled-protocols: TLSv1.3,TLSv1.2
 
 spring:
+  ssl:
+    bundle:
+      pem:
+        broker:
+          keystore:
+            certificate: file:/tls/cert.pem
+            private-key: file:/tls/key.pem
+          truststore:
+            certificate: file:/tls/ca.crt
+  rabbitmq:
+    host: rabbitmq
+    port: 5671
+    ssl:
+      enabled: true
+      bundle: broker
+    password: ${rabbit_password}
   config:
     import: configtree:/run/secrets/
   datasource:
@@ -24,7 +40,7 @@ spring:
       client:
         registration:
           anticheat:
-            client-secret: ${backend_client}
+            client-secret: ${backend_client:unused-by-gateway}
 management:
   endpoints:
     web:

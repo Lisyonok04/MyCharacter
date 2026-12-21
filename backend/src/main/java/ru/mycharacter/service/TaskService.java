@@ -96,7 +96,7 @@ public class TaskService {
     }
 
     // Only the blocked attempt has been recorded at this point, before any progress changes.
-    private static class BlockedAction extends ResponseStatusException {
+    public static class BlockedAction extends ResponseStatusException {
         BlockedAction(String message) { super(HttpStatus.TOO_MANY_REQUESTS, message); }
     }
 

@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 @Sql(statements = "update mc.players set oidc_issuer='https://test.local/realm', oidc_subject='owner' where id=1")
-class AdminControllerIntegrationTest {
+class AdminControllerIntegrationTest extends QueuedRequests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @MockitoBean AnticheatClient anticheat;
@@ -63,10 +63,10 @@ class AdminControllerIntegrationTest {
         mvc.perform(delete(API + "/quests/1").with(admin)).andExpect(status().isNoContent());
         assertEquals(0, db.queryForObject("select count(*) from mc.quests where parent_quest_id=1", Integer.class));
         assertEquals(1, db.queryForObject("select count(*) from mc.quest_completions where quest_id=1 and player_id=1", Integer.class));
-        mvc.perform(post("/api/v1/quests/1/complete").with(owner)).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/quests/{id}/complete", id).with(owner)).andExpect(status().isOk());
+        complete(post("/api/v1/quests/1/complete").with(owner), "owner").andExpect(status().isNotFound());
+        complete(post("/api/v1/quests/{id}/complete", id).with(owner), "owner").andExpect(status().isOk());
         db.update("update mc.quest_completions set completion_date=CURRENT_DATE-1 where quest_id=?", id);
-        mvc.perform(post("/api/v1/tasks/{id}/complete", id).with(owner)).andExpect(status().isConflict());
+        complete(post("/api/v1/tasks/{id}/complete", id).with(owner), "owner").andExpect(status().isConflict());
     }
 
     @Test
@@ -89,7 +89,7 @@ class AdminControllerIntegrationTest {
         mvc.perform(put(API + "/config").with(admin).contentType(MediaType.APPLICATION_JSON).content("""
                 {"dailyXpHardCap":100,"minClickIntervalMs":500,"autoFlagRiskScore":80}
                 """)).andExpect(status().isNoContent());
-        mvc.perform(post("/api/v1/tasks/2/complete").with(owner)).andExpect(status().isOk());
+        complete(post("/api/v1/tasks/2/complete").with(owner), "owner").andExpect(status().isOk());
         long id = db.queryForObject("select max(id) from mc.anticheat_logs", Long.class);
         var reject = put(API + "/incidents/{id}?verdict=REJECTED", id).with(admin);
         mvc.perform(reject).andExpect(status().isNoContent());
@@ -117,7 +117,7 @@ class AdminControllerIntegrationTest {
     @Test
     void blockedAttemptDoesNotAwardXp() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS)).when(anticheat).validate(1L, 2L);
-        mvc.perform(post("/api/v1/tasks/2/complete").with(owner)).andExpect(status().isTooManyRequests());
+        complete(post("/api/v1/tasks/2/complete").with(owner), "owner").andExpect(status().isTooManyRequests());
         mvc.perform(get(API).with(admin)).andExpect(jsonPath("$.anticheatLogs[0].xp_awarded").value(0));
     }
 }

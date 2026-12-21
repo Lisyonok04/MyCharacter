@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class AuthControllerIntegrationTest {
+class AuthControllerIntegrationTest extends QueuedRequests {
     @Autowired MockMvc mvc;
 
     @Test
@@ -35,19 +35,19 @@ class AuthControllerIntegrationTest {
         var registration = jwt().jwt(token -> token.issuer("https://test.local/realm")
                         .subject("first").claim("character_name", "Рагнар"))
                 .authorities(new SimpleGrantedAuthority("SCOPE_character.play"));
-        mvc.perform(post("/api/v1/character/me").with(registration))
+        complete(post("/api/v1/character/me").with(registration), "first")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.characterName").value("Рагнар"))
                 .andExpect(jsonPath("$.stats.length()").value(3))
                 .andExpect(jsonPath("$.selectedBranches").isEmpty());
-        mvc.perform(post("/api/v1/character/me").with(user))
+        complete(post("/api/v1/character/me").with(user), "first")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.characterName").value("Рагнар"))
                 .andExpect(jsonPath("$.stats.length()").value(3));
-        mvc.perform(post("/api/v1/character/me").with(PlayerTokens.forSubject("second"))
+        complete(post("/api/v1/character/me").with(PlayerTokens.forSubject("second"))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"nickname":"test-player","characterName":"Подмена"}
-                                """))
+                                """), "second")
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/character/me").with(PlayerTokens.forSubject("second")))
                 .andExpect(status().isNotFound());

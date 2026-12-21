@@ -7,7 +7,7 @@ mkdir -p .secure
 chmod 700 .secure
 cd .secure
 mkdir -p secrets ca demo
-for name in kc_admin_db db_admin db_app db_monitor keycloak_db keycloak_admin backend_client grafana_admin; do
+for name in kc_admin_db db_admin db_app db_monitor db_worker rabbit_publish rabbit_consume keycloak_db keycloak_admin backend_client grafana_admin; do
     if [[ ! -e secrets/$name ]]; then
         openssl rand -hex 32 | tr -d '\n' >"secrets/$name"
     fi
@@ -55,10 +55,10 @@ esac
 for service in web grafana; do
     issue "$service" browser 'DNS:localhost,IP:127.0.0.1' serverAuth
 done
-for service in backend anticheat prometheus; do
+for service in backend worker anticheat prometheus; do
     issue "$service" internal "DNS:$service,IP:127.0.0.1" serverAuth,clientAuth
 done
-for service in keycloak db keycloak-db postgres-exporter; do
+for service in rabbitmq keycloak db keycloak-db postgres-exporter; do
     issue "$service" internal "DNS:$service" serverAuth
 done
 for service in gateway grafana-client; do

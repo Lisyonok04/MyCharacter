@@ -1,27 +1,31 @@
 package ru.mycharacter.controller;
 
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ru.mycharacter.api.models.CharacterProfileResponse;
+import ru.mycharacter.command.Command;
+import ru.mycharacter.command.CommandGateway.Pending;
+import ru.mycharacter.command.CommandGateway;
 import ru.mycharacter.dto.BranchCatalogItemDto;
 import ru.mycharacter.dto.QuestItemDto;
 import ru.mycharacter.security.CurrentPlayer;
 import ru.mycharacter.service.CharacterService;
 import ru.mycharacter.service.QuestService;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/v1/character")
 @RequiredArgsConstructor
 public class CharacterWorkflowController {
-
+    private final CommandGateway gateway;
     private final CurrentPlayer currentPlayer;
     private final CharacterService characterService;
     private final QuestService questService;
@@ -31,9 +35,10 @@ public class CharacterWorkflowController {
         return ResponseEntity.ok(characterService.getCharacterProfile(currentPlayer.requireId(null)));
     }
 
+    @ResponseStatus(HttpStatus.ACCEPTED)
     @PostMapping("/me")
-    public ResponseEntity<CharacterProfileResponse> openMyCharacter() {
-        return ResponseEntity.ok(characterService.getCharacterProfile(currentPlayer.getOrCreateId()));
+    public ResponseEntity<Pending> openMyCharacter() {
+        return gateway.submit(Command.create(currentPlayer.identity().getClaimAsString("character_name")));
     }
 
     @GetMapping("/branches")

@@ -26,3 +26,9 @@ scrape_configs:
     tls_config: *client
     static_configs:
       - targets: ["anticheat:8000"]
+  - job_name: rabbitmq
+    scheme: https
+    tls_config: *client
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["rabbitmq:15691"]

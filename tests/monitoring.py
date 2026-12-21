@@ -35,6 +35,14 @@ def check_dashboard():
             assert results and all(math.isfinite(float(r["value"][1])) for r in results), expr
             if panel["id"] == 1:
                 assert float(results[0]["value"][1]) == 1, "PostgreSQL unavailable"
+    queue = get("dashboards/uid/rabbitmq-commands")["dashboard"]
+    for panel in queue["panels"]:
+        expr = panel["targets"][0]["expr"]
+        results = query(expr)
+        assert results and math.isfinite(float(results[0]["value"][1])), expr
+        if panel["id"] in (1, 2):
+            assert float(results[0]["value"][1]) >= 1, expr
+    print("RabbitMQ dashboard OK")
     print(f"PostgreSQL dashboard OK ({len(dashboard['panels'])} panels, {database})")
 
 

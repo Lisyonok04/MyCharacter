@@ -20,7 +20,7 @@ export default function App() {
     openMyCharacter().then(profile => {
       if (active) routeByCharacter(profile);
     }).catch(error => {
-      if (active && error.status === 403) setMessage(error.message);
+      if (active) setMessage(error.message);
       if (active) setScreen('error');
     });
     return () => { active = false; };

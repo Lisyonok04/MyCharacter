@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.FormHttpMessageConverter;
@@ -40,7 +41,12 @@ import static org.springframework.security.authorization.AuthorizationManagers.a
 @Configuration
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json, MeterRegistry meters) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json, MeterRegistry meters, @Value("${command.role:gateway}") String role) throws Exception {
+        if ("worker".equals(role)) {
+            return http.authorizeHttpRequests(auth -> auth
+                    .requestMatchers("/actuator/health").permitAll()
+                    .anyRequest().denyAll()).build();
+        }
         var roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("game_roles");
         roles.setAuthorityPrefix("ROLE_");

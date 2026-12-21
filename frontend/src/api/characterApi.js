@@ -1,6 +1,12 @@
-import { request } from './http.js';
+import { request, resumePending } from './http.js';
 
-export function openMyCharacter() {
+export async function openMyCharacter() {
+  await resumePending();
+  try {
+    return await fetchMe();
+  } catch (error) {
+    if (error.status !== 404 || error.message !== 'PLAYER_NOT_CREATED') throw error;
+  }
   return request('/character/me', { method: 'POST' });
 }
 
