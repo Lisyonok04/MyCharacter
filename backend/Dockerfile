@@ -16,7 +16,7 @@ FROM bellsoft/liberica-runtime-container:jre-25-glibc
 
 WORKDIR /app
 
-RUN addgroup -S spring && adduser -S spring -G spring
+RUN apk add --no-cache curl && addgroup -S spring && adduser -S spring -G spring
 
 COPY --from=builder --chown=spring:spring /build/target/*.jar app.jar
 

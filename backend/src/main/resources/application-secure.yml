@@ -1,0 +1,37 @@
+server:
+  ssl:
+    enabled: true
+    certificate: file:/tls/cert.pem
+    certificate-private-key: file:/tls/key.pem
+    trust-certificate: file:/tls/ca.crt
+    client-auth: need
+    enabled-protocols: TLSv1.3,TLSv1.2
+
+spring:
+  config:
+    import: configtree:/run/secrets/
+  datasource:
+    username: mc_app
+    password: ${db_app}
+  jpa:
+    properties:
+      # Request the generated id only, not the legacy password_hash column.
+      hibernate.jdbc.use_get_generated_keys: false
+  liquibase:
+    enabled: false
+  security:
+    oauth2:
+      client:
+        registration:
+          anticheat:
+            client-secret: ${backend_client}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

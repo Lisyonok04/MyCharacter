@@ -1,0 +1,4 @@
+tls_config:
+  ca_file: /tls/ca.crt
+  cert_file: /tls/cert.pem
+  key_file: /tls/key.pem

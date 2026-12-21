@@ -37,7 +37,7 @@ spring:
         default_schema: mc
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
     open-in-view: false
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml

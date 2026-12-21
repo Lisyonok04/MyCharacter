@@ -17,3 +17,6 @@ dist/
 .project
 .factorypath
 .settings/
+
+# Local secrets, CA and issued certificates
+/.secure/

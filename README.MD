@@ -2,6 +2,22 @@
 
 Веб-приложение с геймификацией саморазвития: персонаж, характеристики, ветки развития, квесты, уровни и стрики.
 
+## Быстрый запуск по HTTPS
+
+Запусти [Docker Desktop](https://www.docker.com/products/docker-desktop/) с Linux-контейнерами или Docker Engine с Compose v2. На macOS и Linux установи [mkcert и зависимости](security/README.md#первый-запуск). Открой файл из корня проекта. Параметры вводить не нужно.
+
+| Задача | Windows | Linux и macOS |
+| --- | --- | --- |
+| Собрать текущий код и открыть приложение | `start.bat` | `./start.sh` |
+| Показать приложение, Grafana и Keycloak | `demo.bat` | `./demo.sh` |
+| Остановить с сохранением данных | `stop.bat` | `./stop.sh` |
+
+При первом запуске подтверди доверие к созданному на этом компьютере центру сертификации MyCharacter. Если браузер уже открыт, перезапусти его. Скрипт сам создаст пароли, дождётся готовности сервисов и откроет [приложение](https://localhost:3443). Для обычной игры зарегистрируйся через Keycloak. Для IntelliJ IDEA с плагином Shell Script есть конфигурации **MyCharacter Secure** и **MyCharacter Secure (Windows)**.
+
+**Перед презентацией** запусти `start` после обновления кода и один раз проверь `demo` с интернетом. Во время показа достаточно `demo`. Он использует уже собранные образы, проверяет mTLS и служебный JWT, готовит отдельного игрока и открывает ещё две вкладки с [метриками безопасности](https://localhost:3444/d/mc-security) и [консолью Keycloak](https://localhost:8443/admin/). Логин игрока находится в `.secure/demo/username`, пароль в `.secure/demo/password`. Вход выполняется вручную. Прогресс сохраняется.
+
+Защищённый стенд использует [docker-compose.yml](docker-compose.yml) и тома `mcsecure`. Первый запуск выполняй через скрипт. Файл `.env` не требуется. **Не удаляй и не пересылай `.secure/`**. Там хранятся пароли и закрытые ключи этой установки. [Настройка доверия, доступы, диагностика и ротация](security/README.md).
+
 ## Стек технологий
 
 * **Backend:** Java 25 (BellSoft Liberica), Spring Boot 3.5, Spring Data JPA, OpenAPI Generator
@@ -12,21 +28,12 @@
 
 ---
 
-## Требования и установка Docker
+## Дополнительный HTTP-стенд для отладки
 
-Для запуска проекта локально нужен только **Docker Desktop**:
-https://www.docker.com/products/docker-desktop/
-
-Установщик сам включает WSL 2 и ставит все нужные компоненты (отдельно WSL ставить не нужно).
-* **Требования:** Windows 10/11, macOS или Linux.
-* Если при запуске Docker Desktop пишет, что виртуализация не установлена — проверьте, что компонент WSL установлен и виртуализация включена в настройках BIOS, после чего перезагрузите компьютер.
-
----
-
-## Быстрый запуск проекта (БД + Backend + Frontend + Античит)
+Дальше указаны порты и команды для [compose.dev.yaml](compose.dev.yaml). Он использует прежний проект `mycharacter`, отдельные базы и настройки `.env`. Здесь доступны Swagger, Adminer и прямые подключения к сервисам. Для презентации используй защищённый запуск выше.
 
 1. Скопируй `.env.example` в `.env`. Заполни `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `BACKEND_CLIENT_SECRET`, `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` разными случайными значениями из менеджера паролей. Для нового экземпляра также задай пароль игровой БД в `DB_PASSWORD`. При обновлении существующей БД сохрани её действующий пароль.
-2. Запусти `docker compose up --build -d --wait`. Первый запуск импортирует realm `mycharacter`. Ту же сборку запускает конфигурация IntelliJ IDEA **MyCharacter Full Stack**.
+2. Запусти `docker compose -f compose.dev.yaml up --build -d --wait`. Первый запуск импортирует realm `mycharacter`.
 3. Открой http://localhost:3000 и выбери **Регистрация** на странице Keycloak и укажи логин, почту и пароль. После входа задай ник и имя персонажа, выбери пути развития и выполни задание. Повторный вход открывает сохранённый профиль. Кнопка «Выйти» завершает сеанс Keycloak.
 
 | Сервис | Локальный адрес |
@@ -59,7 +66,7 @@ React входит через публичный клиент `mycharacter-web` 
 
 Тема `mycharacter` наследует стандартные формы Keycloak. Стили находятся в `keycloak/themes/mycharacter/login/resources/css/mycharacter.css`, русские подписи в `login/messages` внутри темы. Compose подключает тему к контейнеру Keycloak. На новом стенде realm сразу использует её для входа и регистрации.
 
-Для обновления ранее созданного стенда выполни `docker compose up -d --wait keycloak`. В Admin Console выбери realm `mycharacter`, затем в **Realm settings → Themes → Login theme** выбери `mycharacter`. В **Realm settings → User profile** открой `firstName` и `lastName`, отключи обязательность и оставь право просмотра и редактирования только администратору. В **Localization** можно выбрать русский язык по умолчанию и включить английский. Эти изменения применяются к действующему realm с его пользователями.
+Для обновления ранее созданного стенда выполни `docker compose -f compose.dev.yaml up -d --wait keycloak`. В Admin Console выбери realm `mycharacter`, затем в **Realm settings → Themes → Login theme** выбери `mycharacter`. В **Realm settings → User profile** открой `firstName` и `lastName`, отключи обязательность и оставь право просмотра и редактирования только администратору. В **Localization** можно выбрать русский язык по умолчанию и включить английский. Эти изменения применяются к действующему realm с его пользователями.
 
 ### Существующие игроки и обслуживание Keycloak
 
@@ -104,7 +111,7 @@ uv run tests/player_journey.py http://localhost:3000
 Для просмотра таблиц через браузер можно запустить встроенный сервис Adminer (будет доступен по адресу http://localhost:8081):
 
 ```bash
-docker compose --profile tools up -d
+docker compose -f compose.dev.yaml --profile tools up -d
 ```
 
 ---
@@ -129,25 +136,25 @@ Prometheus опрашивает сборщик каждые 15 секунд. Ч�
 
 Проверка статуса запущенных контейнеров:
 ```bash
-docker compose ps
+docker compose -f compose.dev.yaml ps
 ```
 
 Просмотр логов бэкенда и базы данных:
 ```bash
-docker compose logs -f backend
-docker compose logs -f db
-docker compose logs -f anticheat
-docker compose logs -f frontend
+docker compose -f compose.dev.yaml logs -f backend
+docker compose -f compose.dev.yaml logs -f db
+docker compose -f compose.dev.yaml logs -f anticheat
+docker compose -f compose.dev.yaml logs -f frontend
 ```
 
 Остановка контейнеров (данные в БД сохраняются):
 ```bash
-docker compose down
+docker compose -f compose.dev.yaml down
 ```
 
 Полное удаление локального стенда стирает игровые данные, базу Keycloak с аккаунтами и ключами, настройки Grafana и историю метрик. Эта команда предназначена для одноразового стенда:
 ```bash
-docker compose down -v && docker compose up --build -d
+docker compose -f compose.dev.yaml down -v && docker compose -f compose.dev.yaml up --build -d
 ```
 
 ---
@@ -170,12 +177,12 @@ docker compose down -v && docker compose up --build -d
 
 **Экспорт дампа в файл `dumps/mc.sql`:**
 ```bash
-docker compose exec db pg_dump -U postgres -d mycharacter --schema=mc --no-owner --clean --if-exists -f /tmp/mc.sql
-docker compose cp db:/tmp/mc.sql dumps/mc.sql
+docker compose -f compose.dev.yaml exec db pg_dump -U postgres -d mycharacter --schema=mc --no-owner --clean --if-exists -f /tmp/mc.sql
+docker compose -f compose.dev.yaml cp db:/tmp/mc.sql dumps/mc.sql
 ```
 
 **Импорт дампа из файла `dumps/mc.sql`:**
 ```bash
-docker compose cp dumps/mc.sql db:/tmp/mc.sql
-docker compose exec db psql -U postgres -d mycharacter -v ON_ERROR_STOP=1 -f /tmp/mc.sql
+docker compose -f compose.dev.yaml cp dumps/mc.sql db:/tmp/mc.sql
+docker compose -f compose.dev.yaml exec db psql -U postgres -d mycharacter -v ON_ERROR_STOP=1 -f /tmp/mc.sql
 ```

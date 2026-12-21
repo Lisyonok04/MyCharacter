@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: https://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      tlsAuth: true
+      tlsAuthWithCACert: true
+    secureJsonData:
+      tlsCACert: $PROM_CA
+      tlsClientCert: $PROM_CERT
+      tlsClientKey: $PROM_KEY

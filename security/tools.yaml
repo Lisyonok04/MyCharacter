@@ -1,0 +1,41 @@
+# Used only by the launchers with "compose run --rm --no-deps".
+services:
+  bootstrap:
+    image: postgres:18
+    network_mode: none
+    entrypoint: [bash, /work/security/bootstrap.sh]
+    volumes:
+      - ./security/bootstrap.sh:/work/security/bootstrap.sh:ro
+      - ./.secure:/work/.secure
+
+  demo-account:
+    # Reuse the local Python image built by Compose for anticheat.
+    image: ${COMPOSE_PROJECT_NAME}-anticheat:latest
+    pull_policy: never
+    entrypoint: [python, /demo.py]
+    networks: [identity, checks, api]
+    secrets: [backend_client, keycloak_admin]
+    volumes:
+      - ./security/demo.py:/demo.py:ro
+      - ./.secure/backend:/tls:ro
+      - ./.secure/demo:/demo
+
+  demo-player:
+    image: postgres:18
+    networks: [game-db]
+    secrets: [db_app]
+    environment:
+      PGHOST: db
+      PGUSER: mc_app
+      PGDATABASE: mycharacter
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /ca.crt
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        export PGPASSWORD="$$(cat /run/secrets/db_app)"
+        exec psql -X -v ON_ERROR_STOP=1 -f /player.sql
+    volumes:
+      - ./.secure/ca/internal.crt:/ca.crt:ro
+      - ./.secure/demo/subject:/subject:ro
+      - ./security/player.sql:/player.sql:ro

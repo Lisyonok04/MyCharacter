@@ -4,7 +4,9 @@
 # ///
 """Run against a disposable Compose stack. Each run registers one player."""
 import argparse
+import os
 import secrets
+from pathlib import Path
 from shutil import which
 from uuid import uuid4
 
@@ -15,10 +17,12 @@ from selenium.webdriver.support import expected_conditions as conditions
 from selenium.webdriver.support.ui import WebDriverWait
 
 
-def check_player_journey(url):
+def check_player_journey(url, demo=False):
     options = webdriver.ChromeOptions()
     options.add_argument("--headless=new")
     options.add_argument("--window-size=1440,1000")
+    if pin := os.getenv("TEST_WEB_SPKI"):
+        options.add_argument("--ignore-certificate-errors-spki-list=" + pin)
     username = "player-" + uuid4().hex[:12]
     password = secrets.token_urlsafe(24)
 
@@ -35,6 +39,19 @@ def check_player_journey(url):
             wait.until(conditions.element_to_be_clickable((By.CSS_SELECTOR, selector))).click()
 
         browser.get(url)
+        if demo:
+            account = Path(".secure/demo")
+            login = field("#username")
+            if not pin or not browser.current_url.startswith("https://localhost:8443/realms/mycharacter/"):
+                raise RuntimeError("Demo credentials require the pinned local Keycloak")
+            login.send_keys((account / "username").read_text())
+            field("#password").send_keys((account / "password").read_text())
+            click('[type="submit"]')
+            nickname = "demo-" + (account / "subject").read_text()[:8]
+            assert nickname in field(".dashboard__nickname").text.lower()
+            field(".quest-list__tab")
+            return
+
         click("#kc-registration a")
         field('[name="email"]')
         assert not browser.find_elements(By.CSS_SELECTOR, '[name="firstName"], [name="lastName"]')
@@ -58,6 +75,10 @@ def check_player_journey(url):
         click(".quest-list__tab:last-child")
         assert field(".quest-item--done .quest-item__xp").text == expected_reward
 
+        if pin:
+            violations = [e for e in browser.get_log("browser") if "Content Security Policy" in e["message"]]
+            assert not violations, "CSP blocked application resources"
+
         click(".session-logout")
         field("#username").send_keys(username)
         field("#password").send_keys(password)
@@ -68,5 +89,7 @@ def check_player_journey(url):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="Frontend URL of the disposable test stack")
-    check_player_journey(parser.parse_args().url)
+    parser.add_argument("--demo", action="store_true", help="Check login for an existing demo player")
+    args = parser.parse_args()
+    check_player_journey(args.url, args.demo)
     print("Player journey passed")
