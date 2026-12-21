@@ -8,7 +8,7 @@
 * **Frontend:** React 19 + Vite 8, в контейнере собирается и раздаётся nginx (он же проксирует API)
 * **Античит:** Python 3.12, FastAPI + Uvicorn (проверка частоты действий игрока)
 * **База данных:** PostgreSQL 18, Liquibase (автоматические миграции схемы `mc` и демо-данных)
-* **Инфраструктура:** Docker, Docker Compose, Adminer
+* **Инфраструктура:** Docker Compose, Keycloak, Adminer, postgres-exporter, Prometheus, Grafana
 
 ---
 
@@ -25,7 +25,7 @@ https://www.docker.com/products/docker-desktop/
 
 ## Быстрый запуск проекта (БД + Backend + Frontend + Античит)
 
-1. Скопируй `.env.example` в `.env`. Заполни `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD` и `BACKEND_CLIENT_SECRET` тремя разными случайными значениями из менеджера паролей. Для нового экземпляра также задай пароль игровой БД в `DB_PASSWORD`. При обновлении существующей БД сохрани её действующий пароль.
+1. Скопируй `.env.example` в `.env`. Заполни `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `BACKEND_CLIENT_SECRET`, `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` разными случайными значениями из менеджера паролей. Для нового экземпляра также задай пароль игровой БД в `DB_PASSWORD`. При обновлении существующей БД сохрани её действующий пароль.
 2. Запусти `docker compose up --build -d --wait`. Первый запуск импортирует realm `mycharacter`. Ту же сборку запускает конфигурация IntelliJ IDEA **MyCharacter Full Stack**.
 3. Открой http://localhost:3000 и выбери **Регистрация** на странице Keycloak и укажи логин, почту и пароль. После входа задай ник и имя персонажа, выбери пути развития и выполни задание. Повторный вход открывает сохранённый профиль. Кнопка «Выйти» завершает сеанс Keycloak.
 
@@ -109,6 +109,22 @@ docker compose --profile tools up -d
 
 ---
 
+## Мониторинг игровой БД
+
+Мониторинг запускается вместе с приложением. Если у тебя уже есть `.env`, добавь два разных пароля в `GRAFANA_ADMIN_PASSWORD` и `POSTGRES_EXPORTER_PASSWORD` перед запуском. Остальные настройки имеют значения по умолчанию.
+
+| Сервис | Адрес | Переменная порта |
+| --- | --- | --- |
+| Grafana, дашборд PostgreSQL | http://localhost:3001/d/postgresql-overview | `GRAFANA_PORT` |
+| Prometheus | http://localhost:9090/targets | `PROMETHEUS_PORT` |
+| postgres-exporter | http://localhost:9187/metrics | `POSTGRES_EXPORTER_PORT` |
+
+При первом запуске Grafana создаёт пользователя `GRAFANA_ADMIN_USER` (по умолчанию `admin`) с паролем из `GRAFANA_ADMIN_PASSWORD`. Для уже созданной учётной записи меняй пароль через Grafana. Если ранее использовал `admin/admin`, смени пароль сразу после входа.
+
+При запуске контейнер `exporter-init` подключается к игровой базе с правами `DB_USERNAME`, создаёт выделенную роль `mc_exporter` с правами `pg_monitor` и задаёт ей пароль из `POSTGRES_EXPORTER_PASSWORD`. Для этого нужны права на создание ролей и выдачу `pg_monitor` (они есть у начального пользователя образа PostgreSQL). Завершение `exporter-init` с кодом 0 штатное. Повторный запуск обновляет пароль сборщика, включая стенды с существующим томом БД. Метрики базы Keycloak не собираются.
+
+Prometheus опрашивает сборщик каждые 15 секунд. Через минуту после старта можно проверить все панели командой `python3 tests/monitoring.py`. Скрипт запросит пароль Grafana. При нестандартных настройках передай `DB_NAME`, `GRAFANA_PORT` и `GRAFANA_ADMIN_USER` через переменные окружения. Конфигурация и дашборд находятся в `monitoring/`.
+
 ## Управление контейнерами и сброс БД
 
 Проверка статуса запущенных контейнеров:
@@ -129,7 +145,7 @@ docker compose logs -f frontend
 docker compose down
 ```
 
-Полное удаление локального стенда стирает игровые данные и базу Keycloak с аккаунтами и ключами. Эта команда предназначена для одноразового стенда:
+Полное удаление локального стенда стирает игровые данные, базу Keycloak с аккаунтами и ключами, настройки Grafana и историю метрик. Эта команда предназначена для одноразового стенда:
 ```bash
 docker compose down -v && docker compose up --build -d
 ```
