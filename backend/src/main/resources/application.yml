@@ -2,6 +2,23 @@ server:
   port: 8080
 
 spring:
+  rabbitmq:
+    virtual-host: game
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        concurrency: 1
+        prefetch: 1
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+          multiplier: 2
   http:
     client:
       factory: simple
@@ -44,6 +61,9 @@ spring:
     enabled: true
 
 management:
+  health:
+    rabbit:
+      enabled: false
   endpoints:
     web:
       exposure:

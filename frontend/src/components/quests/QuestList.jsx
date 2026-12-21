@@ -31,11 +31,12 @@ export default function QuestList({ quests = [], onQuestDone }) {
   const completedCategories = Object.keys(completedByCategory).sort((a, b) => a.localeCompare(b));
 
   const handleComplete = async (quest) => {
+    if (busyId !== null) return;
     setBusyId(quest.id);
     setErrors((prev) => ({ ...prev, [quest.id]: null }));
     try {
       const res = await completeQuest(quest.id);
-      const earned = res?.xpEarned ?? quest.xpReward ?? 25;
+      const earned = res.xpEarned;
       setCompletedIds((prev) => new Set(prev).add(quest.id));
       showXp(earned, quest.categoryTitle ?? '');
       onQuestDone?.(quest, earned);
@@ -62,6 +63,7 @@ export default function QuestList({ quests = [], onQuestDone }) {
             quest={q}
             completed={isQuestCompleted(q)}
             busy={busyId === q.id}
+            blocked={busyId !== null}
             error={errors[q.id]}
             onComplete={() => handleComplete(q)}
             onQuestClick={() => scrollToQuest(q.id)}

@@ -5,6 +5,8 @@
 """Run against a disposable Compose stack. Each run registers one player."""
 import argparse
 import secrets
+import subprocess
+import time
 from shutil import which
 from uuid import uuid4
 
@@ -15,7 +17,35 @@ from selenium.webdriver.support import expected_conditions as conditions
 from selenium.webdriver.support.ui import WebDriverWait
 
 
-def check_player_journey(url):
+def check_recovery(browser, project, click, wait):
+    """Stop only an explicitly selected disposable worker and restart its broker."""
+    def compose(*args):
+        return subprocess.check_output(["docker", "compose", "-p", project, *args], text=True)
+
+    def ready():
+        rows = compose("exec", "-T", "rabbitmq", "rabbitmqctl", "-q", "list_queues",
+                       "-p", "game", "name", "messages_ready").splitlines()
+        return any(row.split() == ["commands", "1"] for row in rows)
+
+    try:
+        compose("stop", "backend")
+        click(".quest-item__btn")
+        wait.until(lambda b: b.execute_script(
+            "return Object.keys(sessionStorage).some(k => k.startsWith('pending-operation:'))"))
+        wait.until(lambda _: ready())
+        assert not browser.find_elements(By.CSS_SELECTOR, ".xp-toast__amount")
+        compose("restart", "rabbitmq")
+        compose("up", "-d", "--wait", "--no-deps", "rabbitmq")
+        assert ready(), "Command did not survive broker restart"
+        browser.refresh()
+        wait.until(lambda b: b.find_elements(By.CSS_SELECTOR, ".session-logout"))
+        time.sleep(1)
+        assert not browser.find_elements(By.CSS_SELECTOR, ".quest-item--done")
+    finally:
+        compose("start", "backend")
+
+
+def check_player_journey(url, recovery_project=None):
     options = webdriver.ChromeOptions()
     options.add_argument("--headless=new")
     options.add_argument("--window-size=1440,1000")
@@ -50,8 +80,12 @@ def check_player_journey(url):
         click(".category-card")
         click(".onboarding__submit")
         expected_reward = field(".quest-item__xp").text
-        click(".quest-item__btn")
-        assert field(".xp-toast__amount").text == expected_reward
+        if recovery_project:
+            check_recovery(browser, recovery_project, click, wait)
+            field(".dashboard__nickname")
+        else:
+            click(".quest-item__btn")
+            assert field(".xp-toast__amount").text == expected_reward
 
         browser.refresh()
         field(".dashboard__nickname")
@@ -68,5 +102,7 @@ def check_player_journey(url):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="Frontend URL of the disposable test stack")
-    check_player_journey(parser.parse_args().url)
+    parser.add_argument("--recovery-project", help="Disposable Compose project to stop and restart during a quest")
+    args = parser.parse_args()
+    check_player_journey(args.url, args.recovery_project)
     print("Player journey passed")

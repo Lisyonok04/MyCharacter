@@ -19,7 +19,7 @@ public class CurrentPlayer {
     private final PlayerRepository players;
     private final PlayerStatsInitializer stats;
 
-    private Jwt identity() {
+    public Jwt identity() {
         var jwt = (Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         if (jwt.getSubject() == null || jwt.getSubject().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "В токене отсутствует идентификатор аккаунта");
@@ -41,12 +41,11 @@ public class CurrentPlayer {
     }
 
     @Transactional
-    public Long create(String nickname, String characterName) {
-        Jwt jwt = identity();
-        return find(jwt).map(PlayerEntity::getId).orElseGet(() -> {
+    public Long create(String issuer, String subject, String nickname, String characterName) {
+        return players.findByOidcIssuerAndOidcSubject(issuer, subject).map(PlayerEntity::getId).orElseGet(() -> {
             PlayerEntity player = new PlayerEntity();
-            player.setOidcIssuer(jwt.getClaimAsString("iss"));
-            player.setOidcSubject(jwt.getSubject());
+            player.setOidcIssuer(issuer);
+            player.setOidcSubject(subject);
             player.setNickname(nickname.strip());
             player.setCharacterName(characterName.strip());
             player.setLevel(1);

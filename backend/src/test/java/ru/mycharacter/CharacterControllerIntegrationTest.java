@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @Sql(statements =
         "update mc.players set oidc_issuer='https://test.local/realm', oidc_subject='owner' where id=1")
-class CharacterControllerIntegrationTest {
+class CharacterControllerIntegrationTest extends QueuedRequests {
 
     @MockitoBean
     private AnticheatClient anticheat;
@@ -47,9 +47,9 @@ class CharacterControllerIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(7));
 
         // Реальный контракт: числовые id веток, а не строковые метки фронтенда.
-        mockMvc.perform(post("/api/v1/character/categories").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/character/categories").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerId\":1,\"branchIds\":[1,2,3]}"))
+                        .content("{\"playerId\":1,\"branchIds\":[1,2,3]}"), "owner")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.selectedBranches.length()").value(3));
 
@@ -62,16 +62,16 @@ class CharacterControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").isNotEmpty());
 
-        mockMvc.perform(post("/api/v1/quests/4/complete").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/quests/4/complete").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerId\":1}"))
+                        .content("{\"playerId\":1}"), "owner")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questId").value(4))
                 .andExpect(jsonPath("$.xpEarned").value(65));
 
-        mockMvc.perform(post("/api/v1/quests/4/complete").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/quests/4/complete").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerId\":1}"))
+                        .content("{\"playerId\":1}"), "owner")
                 .andExpect(status().isConflict());
     }
 }

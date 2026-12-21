@@ -8,7 +8,7 @@ export default defineConfig({
     proxy: {
       // в dev-режиме повторяем маршрутизацию nginx из контейнера
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:3000',
         changeOrigin: true,
       },
     },

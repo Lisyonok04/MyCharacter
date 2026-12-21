@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class AuthControllerIntegrationTest {
+class AuthControllerIntegrationTest extends QueuedRequests {
     @Autowired MockMvc mvc;
 
     @Test
@@ -36,8 +36,8 @@ class AuthControllerIntegrationTest {
                 {"nickname":"test-player","characterName":"Путник"}
                 """;
         for (int attempt = 0; attempt < 2; attempt++) {
-            mvc.perform(post("/api/v1/character/me").with(user)
-                            .contentType(MediaType.APPLICATION_JSON).content(profile))
+            complete(post("/api/v1/character/me").with(user)
+                            .contentType(MediaType.APPLICATION_JSON).content(profile), "first")
                     .andExpect(status().isOk()).andExpect(jsonPath("$.stats.length()").value(3));
         }
         mvc.perform(get("/api/v1/character/me").with(PlayerTokens.forSubject("second")))

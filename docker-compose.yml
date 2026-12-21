@@ -66,7 +66,28 @@ services:
       retries: 30
       start_period: 30s
 
-  backend:
+  rabbitmq:
+    image: rabbitmq:4.2-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    networks: [commands]
+    entrypoint: ["sh", "/start.sh"]
+    environment:
+      RABBIT_PUBLISH_PASSWORD: ${RABBIT_PUBLISH_PASSWORD:?Set RABBIT_PUBLISH_PASSWORD}
+      RABBIT_CONSUME_PASSWORD: ${RABBIT_CONSUME_PASSWORD:?Set RABBIT_CONSUME_PASSWORD}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+      - ./rabbitmq/start.sh:/start.sh:ro
+      - ./rabbitmq/commands.conf:/etc/rabbitmq/conf.d/30-commands.conf:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  gateway: &application
+    networks: [edge, default, commands]
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -74,7 +95,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &application-env
+      COMMAND_ROLE: gateway
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: gateway
+      SPRING_RABBITMQ_PASSWORD: ${RABBIT_PUBLISH_PASSWORD:?}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       DB_HOST: db
       ANTICHEAT_URL: http://anticheat:8000
@@ -84,15 +109,31 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-password}
       OIDC_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/mycharacter
       OIDC_INTERNAL_REALM: http://keycloak:8080/realms/mycharacter
-      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?}
+      BACKEND_CLIENT_SECRET: unused-by-gateway
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
       interval: 5s
       timeout: 3s
       retries: 20
       start_period: 20s
-    ports:
-      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
+  backend:
+    <<: *application
+    networks: [default, commands]
+    depends_on:
+      gateway:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      <<: *application-env
+      COMMAND_ROLE: worker
+      SPRING_RABBITMQ_USERNAME: worker
+      SPRING_RABBITMQ_PASSWORD: ${RABBIT_CONSUME_PASSWORD:?}
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:?}
+      SERVER_ADDRESS: 127.0.0.1
+      MANAGEMENT_HEALTH_RABBIT_ENABLED: "true"
+      SPRING_LIQUIBASE_ENABLED: "false"
 
   anticheat:
     build:
@@ -113,6 +154,7 @@ services:
       start_period: 10s
 
   frontend:
+    networks: [edge]
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -121,7 +163,7 @@ services:
         VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
     restart: unless-stopped
     depends_on:
-      backend:
+      gateway:
         condition: service_healthy
       anticheat:
         condition: service_healthy
@@ -165,6 +207,7 @@ services:
       start_period: 10s
 
   prometheus:
+    networks: [default, commands]
     image: prom/prometheus:v3.17.0
     restart: unless-stopped
     ports:
@@ -213,7 +256,13 @@ services:
       db:
         condition: service_healthy
 
+networks:
+  edge:
+  commands:
+    internal: true
+
 volumes:
+  rabbit-data:
   db:
   keycloak-db:
   prometheus-data:

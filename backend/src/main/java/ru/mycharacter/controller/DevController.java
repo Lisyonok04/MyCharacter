@@ -2,12 +2,15 @@ package ru.mycharacter.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import ru.mycharacter.dto.DevResetResponse;
-import ru.mycharacter.service.DevResetService;
+import ru.mycharacter.command.Command;
+import ru.mycharacter.command.CommandGateway.Pending;
+import ru.mycharacter.command.CommandGateway;
 
 /** Служебный эндпоинт для презентаций: вернуть демо-базу к чистому состоянию. */
 @Profile("demo-tools")
@@ -15,11 +18,11 @@ import ru.mycharacter.service.DevResetService;
 @RequestMapping("/api/v1/dev")
 @RequiredArgsConstructor
 public class DevController {
+    private final CommandGateway gateway;
 
-    private final DevResetService devResetService;
-
+    @ResponseStatus(HttpStatus.ACCEPTED)
     @PostMapping("/reset")
-    public ResponseEntity<DevResetResponse> reset() {
-        return ResponseEntity.ok(devResetService.reset());
+    public ResponseEntity<Pending> reset() {
+        return gateway.submit(Command.reset());
     }
 }

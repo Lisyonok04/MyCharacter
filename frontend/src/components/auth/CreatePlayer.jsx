@@ -23,7 +23,7 @@ export default function CreatePlayer({ onCreated }) {
         <label className="auth__field">Ник игрока<input name="nickname" required maxLength={64} /></label>
         <label className="auth__field">Имя персонажа<input name="characterName" required maxLength={64} /></label>
         {error && <span role="alert">{error}</span>}
-        <button className="auth__submit" disabled={busy}>Создать</button>
+        <button className="auth__submit" disabled={busy}>{busy ? "Создаём…" : "Создать"}</button>
       </form>
     </section>
   );

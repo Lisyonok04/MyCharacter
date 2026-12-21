@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @Sql(statements =
         "update mc.players set last_active_date=CURRENT_DATE - 1, oidc_issuer='https://test.local/realm', oidc_subject='owner' where id=1")
-class TaskControllerIntegrationTest {
+class TaskControllerIntegrationTest extends QueuedRequests {
 
     @MockitoBean
     private AnticheatClient anticheat;
@@ -37,11 +37,11 @@ class TaskControllerIntegrationTest {
 
     @Test
     void shouldCompleteTaskAndAwardXp() throws Exception {
-        mockMvc.perform(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"playerId": 1}
-                                """))
+                                """), "owner")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.taskId").value(2))
                 .andExpect(jsonPath("$.xpAwarded").value(150))
@@ -54,35 +54,35 @@ class TaskControllerIntegrationTest {
 
     @Test
     void shouldRejectSecondCompletionSameDay() throws Exception {
-        mockMvc.perform(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"playerId": 1}
-                                """))
+                                """), "owner")
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"playerId": 1}
-                                """))
+                                """), "owner")
                 .andExpect(status().isConflict());
     }
 
     @Test
     void shouldRejectTaskFromUnselectedCategory() throws Exception {
-        mockMvc.perform(post("/api/v1/character/categories").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/character/categories").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"playerId": 1, "branchIds": [1]}
-                                """))
+                                """), "owner")
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/tasks/3/complete").with(PlayerTokens.forSubject("owner"))
+        complete(post("/api/v1/tasks/3/complete").with(PlayerTokens.forSubject("owner"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"playerId": 1}
-                                """))
+                                """), "owner")
                 .andExpect(status().isBadRequest());
     }
 
@@ -92,7 +92,7 @@ class TaskControllerIntegrationTest {
         doThrow(new ResponseStatusException(HttpStatus.valueOf(statusCode)))
                 .when(anticheat).validate(1L, 2L);
         var owner = PlayerTokens.forSubject("owner");
-        mockMvc.perform(post("/api/v1/{route}/2/complete", route).with(owner))
+        complete(post("/api/v1/{route}/2/complete", route).with(owner), "owner")
                 .andExpect(status().is(statusCode));
         mockMvc.perform(get("/api/v1/character/me").with(owner))
                 .andExpect(status().isOk())
@@ -107,10 +107,10 @@ class TaskControllerIntegrationTest {
         mockMvc.perform(post("/api/v1/tasks/2/complete").with(owner)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"playerId\":2}"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/character/categories").with(owner)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"branchIds\":[2]}"))
+        complete(post("/api/v1/character/categories").with(owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"branchIds\":[2]}"), "owner")
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/v1/quests/2/complete").with(owner)).andExpect(status().isBadRequest());
+        complete(post("/api/v1/quests/2/complete").with(owner), "owner").andExpect(status().isBadRequest());
         verifyNoInteractions(anticheat);
     }
 }
