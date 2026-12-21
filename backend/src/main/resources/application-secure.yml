@@ -29,10 +29,6 @@ spring:
   datasource:
     username: mc_app
     password: ${db_app}
-  jpa:
-    properties:
-      # Request the generated id only, not the legacy password_hash column.
-      hibernate.jdbc.use_get_generated_keys: false
   liquibase:
     enabled: false
   security:
