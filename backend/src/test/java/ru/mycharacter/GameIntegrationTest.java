@@ -17,7 +17,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 @Target(TYPE)
 @Retention(RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "command.role=test")
 @AutoConfigureMockMvc
 @Transactional
 @Import(GameIntegrationTest.Database.class)
