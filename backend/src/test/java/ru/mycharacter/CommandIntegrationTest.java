@@ -1,28 +1,24 @@
 package ru.mycharacter;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
-import org.springframework.transaction.annotation.Transactional;
 import ru.mycharacter.service.AnticheatClient;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@GameIntegrationTest
 @ActiveProfiles("demo-tools")
-@Transactional
 @Sql(statements = "update mc.players set oidc_issuer='https://test.local/realm', oidc_subject='owner' where id=1")
 class CommandIntegrationTest extends QueuedRequests {
     @MockitoBean AnticheatClient anticheat;
@@ -114,5 +110,13 @@ class CommandIntegrationTest extends QueuedRequests {
         processor.process(UUID.fromString(location.substring(location.lastIndexOf('/') + 1)));
         client.perform(get(location).with(owner)).andExpect(status().isForbidden());
         verifyNoInteractions(anticheat);
+    }
+
+    @Test
+    void invalidIdempotencyKeyDoesNotEnqueueAnything() throws Exception {
+        client.perform(post("/api/v1/tasks/2/complete").with(PlayerTokens.forSubject("owner"))
+                        .header("Idempotency-Key", "invalid"))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, db.queryForObject("select count(*) from mc.commands", Integer.class));
     }
 }

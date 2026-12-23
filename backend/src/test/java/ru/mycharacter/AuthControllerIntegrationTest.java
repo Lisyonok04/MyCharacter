@@ -2,20 +2,17 @@ package ru.mycharacter;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Transactional
+@GameIntegrationTest
 class AuthControllerIntegrationTest extends QueuedRequests {
     @Autowired MockMvc mvc;
 
@@ -82,5 +79,20 @@ class AuthControllerIntegrationTest extends QueuedRequests {
         mvc.perform(post("/api/v1/dev/reset").with(owner))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.status").value(403));
         mvc.perform(get("/actuator/prometheus").with(owner)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sameSubjectFromDifferentIssuerCannotReadProfileOrOperation() throws Exception {
+        var owner = jwt().jwt(token -> token.issuer("https://test.local/realm")
+                        .subject("shared").claim("character_name", "Рагнар"))
+                .authorities(new SimpleGrantedAuthority("SCOPE_character.play"));
+        var other = jwt().jwt(token -> token.issuer("https://other.local/realm").subject("shared"))
+                .authorities(new SimpleGrantedAuthority("SCOPE_character.play"));
+        var location = mvc.perform(post("/api/v1/character/me").with(owner))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getHeader("Location");
+        processor.process(UUID.fromString(location.substring(location.lastIndexOf('/') + 1)));
+        mvc.perform(get(location).with(owner)).andExpect(status().isOk());
+        mvc.perform(get(location).with(other)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/character/me").with(other)).andExpect(status().isNotFound());
     }
 }
