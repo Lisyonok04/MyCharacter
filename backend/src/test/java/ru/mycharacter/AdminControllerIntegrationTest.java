@@ -1,9 +1,8 @@
 package ru.mycharacter;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,22 +11,21 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ru.mycharacter.service.AnticheatClient;
 
+import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Transactional
+@GameIntegrationTest
 @Sql(statements = "update mc.players set oidc_issuer='https://test.local/realm', oidc_subject='owner' where id=1")
 class AdminControllerIntegrationTest extends QueuedRequests {
     @Autowired MockMvc mvc;
+    @Autowired EntityManager entities;
     @Autowired JdbcTemplate db;
     @MockitoBean AnticheatClient anticheat;
 
@@ -126,5 +124,30 @@ class AdminControllerIntegrationTest extends QueuedRequests {
         doThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS)).when(anticheat).validate(1L, 2L);
         complete(post("/api/v1/tasks/2/complete").with(owner), "owner").andExpect(status().isTooManyRequests());
         mvc.perform(get(API).with(admin)).andExpect(jsonPath("$.anticheatLogs[0].xp_awarded").value(0));
+    }
+
+    @Test
+    void adminCanCreateRenameAndHideBranchFromPlayers() throws Exception {
+        String path = API + "/branches";
+        String branch = """
+                {"code":"TEST_ART","name":"Art"}
+                """;
+        mvc.perform(post(path).with(owner).contentType(MediaType.APPLICATION_JSON).content(branch))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).with(admin).contentType(MediaType.APPLICATION_JSON).content(branch))
+                .andExpect(status().isNoContent());
+        long id = db.queryForObject("select id from mc.development_branches where code='TEST_ART'", Long.class);
+        mvc.perform(put(path + "/" + id).with(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(branch.replace("Art", "Painting")))
+                .andExpect(status().isNoContent());
+        String catalog = "/api/v1/character/branches";
+        String item = "$[?(@.code == 'TEST_ART')]";
+        mvc.perform(get(catalog).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath(item + ".name").value(contains("Painting")));
+        mvc.perform(put(path + "/" + id + "/active").param("active", "false").with(admin))
+                .andExpect(status().isNoContent());
+        // JDBC updated the row outside Hibernate. Simulate a fresh request within the rollback transaction.
+        entities.clear();
+        mvc.perform(get(catalog).with(owner)).andExpect(status().isOk()).andExpect(jsonPath(item).isEmpty());
     }
 }

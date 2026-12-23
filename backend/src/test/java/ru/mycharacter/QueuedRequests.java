@@ -11,7 +11,7 @@ import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Drive the consumer in the test transaction. The Compose test covers actual AMQP delivery. */
+/** Drive the consumer in the test transaction. BrokerDeliveryIntegrationTest covers actual AMQP delivery. */
 abstract class QueuedRequests {
     @Autowired MockMvc client;
     @Autowired CommandProcessor processor;
